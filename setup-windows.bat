@@ -50,10 +50,16 @@ if errorlevel 1 (
 for /f "tokens=*" %%v in ('python --version') do echo  [OK]  %%v
 
 echo.
-echo  Installing packages (1-2 minutes the first time) ...
+python -c "import PIL, feedparser, bs4, requests" >nul 2>nul
+if not errorlevel 1 (
+  echo  [OK]  packages already installed - skipping
+  goto :havepackages
+)
+echo  Installing packages (1-2 minutes, first time only) ...
 echo.
 python -m pip install --upgrade pip --quiet
 python -m pip install -r requirements.txt
+:havepackages
 if errorlevel 1 (
   echo.
   echo  [STOP] Package install failed. See the messages above.

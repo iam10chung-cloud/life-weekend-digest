@@ -40,7 +40,10 @@ class Override:
 
     @property
     def used(self) -> bool:
-        return bool(self.cover_line)
+        # Any of the three fields counts. A file containing only `photo:` is a
+        # valid instruction ("use this picture"); gating on the cover line made
+        # that silently do nothing.
+        return bool(self.cover_line or self.photo)
 
     @property
     def wants_photo(self) -> bool:

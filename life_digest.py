@@ -298,11 +298,14 @@ def main(argv: list[str] | None = None) -> int:
     from lifedigest import override as override_mod
     ov = override_mod.load(args.cover)
     if ov.used:
-        say(f"  표지  직접 지정  \"{ov.cover_line}\"  ({getattr(ov, 'source_path', 'cover.txt')})")
-        issue.cover_line = ov.cover_line
-        if ov.standfirst:
-            issue.standfirst = ov.standfirst
-        issue.cover_source = "manual"
+        if ov.cover_line:
+            say(f"  표지  문구 지정  \"{ov.cover_line}\"")
+            issue.cover_line = ov.cover_line
+            if ov.standfirst:
+                issue.standfirst = ov.standfirst
+            issue.cover_source = "manual"
+        else:
+            say(f"  표지  문구 자동  \"{issue.cover_line}\"  (사진만 지정됨)")
     else:
         say(f"  표지  자동 생성  \"{issue.cover_line}\"  (cover.txt 로 직접 지정 가능)")
 

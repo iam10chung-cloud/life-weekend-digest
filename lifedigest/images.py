@@ -1017,6 +1017,21 @@ def _reencode(data: bytes, max_w: int, quality: int = 88):
         return out.getvalue()
     except Exception:
         return None
+def _crop_to(img, ratio: float):
+    """Centre-crop to a target aspect ratio (keeps the middle, trims the rest)."""
+    w, h = img.size
+    have = w / h
+    if abs(have - ratio) < 0.02:
+        return img
+    if have > ratio:
+        new_w = round(h * ratio)
+        left = (w - new_w) // 2
+        return img.crop((left, 0, left + new_w, h))
+    new_h = round(w / ratio)
+    top = max(0, int((h - new_h) * 0.42))
+    return img.crop((0, top, w, top + new_h))
+
+
 def _overlay_type(photo: bytes, cover_line: str, standfirst: str,
                   issue_label: str, width: int | None = None) -> bytes | None:
     """Draw the magazine furniture over a photograph.
@@ -1045,11 +1060,14 @@ def _overlay_type(photo: bytes, cover_line: str, standfirst: str,
         if img.mode != "RGB":
             img = img.convert("RGB")
 
-        # Render at native width; only ever downscale, never up.
+        # A cover is always a 16:9 band. A portrait source (a file the user
+        # supplied, or a tall og:image) would otherwise produce a tall slab that
+        # breaks the 600px email column.
         target = min(width or img.width, 1200)
         if img.width > target:
-            h = round(img.height * target / img.width)
-            img = img.resize((target, h), Image.LANCZOS)
+            hh = round(img.height * target / img.width)
+            img = img.resize((target, hh), Image.LANCZOS)
+        img = _crop_to(img, 16 / 9)
 
         w, h = img.size
         # Type scales with the canvas so the composition holds at any width.
