@@ -226,3 +226,87 @@ GitHub에서 저장소를 지우고 새로 만드는 편이 더 깔끔할 때도
 
 지우지 않아도 됩니다. `setup-windows.bat` 이 기존 이력을 감지하면
 "Overwrite the remote? [y/N]" 을 물어보고, `y` 를 입력하면 교체합니다.
+
+## 첫 커밋에서 경고가 쏟아질 때
+
+```
+warning: in the working copy of 'README.md', LF will be replaced by CRLF
+warning: in the working copy of 'life_digest.py', LF will be replaced by CRLF
+... (파일마다 한 줄씩)
+```
+
+**무해합니다.** Windows의 `core.autocrlf=true` 기본값 때문에 git이 미리 알려주는
+것이고, 커밋은 정상적으로 됩니다. `[OK] committed` 가 나오면 성공입니다.
+
+줄이 너무 많아 실제 출력이 묻히므로 `.gitattributes` 로 정리했습니다.
+
+```
+*.bat   text eol=crlf     Windows 배치 파일은 CRLF 고정
+*.py    text eol=lf       소스는 LF
+*.png   binary            이미지는 건드리지 않음
+```
+
+이게 중요한 이유는 경고 제거만이 아닙니다. **`.bat` 파일이 LF로 변환되면
+cmd.exe가 깨뜨립니다.** `.gitattributes` 가 그걸 막습니다.
+
+### 이미 커밋한 뒤라면
+
+```bat
+git rm --cached -r .
+git reset --hard
+```
+
+그다음 다시 `git add -A` 하면 새 규칙이 적용됩니다.
+
+## "The repository does not exist yet" 인데 저장소는 있다
+
+**이름이 다를 때 나옵니다.**
+
+스크립트는 기본값 `life-weekend-digest` 를 찾습니다. 실제 저장소 이름이
+`life-magazine` 이라면 그 주소는 존재하지 않으므로 이 메시지가 뜹니다.
+없는 저장소와 이름이 다른 저장소는 구분할 수 없습니다 — 둘 다 404 이기 때문입니다.
+
+### 해결
+
+**A. 이름을 지정해서 다시 실행**
+
+```bat
+bash push-to-github.sh iam10chung-cloud life-magazine
+```
+
+또는 `setup-windows.bat` 실행 중 `Repository name` 에서 실제 이름을 입력합니다.
+
+**B. 이미 실행 중이었다면**
+
+이전 버전은 이름이 다르면 **다시 물어보지 않고 끝났습니다.**
+지금은 이름을 다시 입력받고 재시도합니다.
+
+```
+  github.com/iam10chung-cloud/life-weekend-digest  was not found.
+
+   Two possibilities:
+
+     A) The repository has a different name.
+        Type the real name below and it will be tried again.
+
+     B) It does not exist yet.
+        https://github.com/new
+
+  Repository name (or blank to stop):
+```
+
+### 이름을 통일하는 편이 낫습니다
+
+매주 자동 실행되므로 이름이 헷갈리면 다음에 또 막힙니다. 둘 중 하나를 권합니다.
+
+- GitHub에서 **Settings → Repository name → Rename** 으로 `life-weekend-digest` 로 변경
+- 또는 `setup-windows.bat` 에서 `life-magazine` 을 입력하고 그대로 사용
+
+### 확인 방법
+
+브라우저에서 주소를 직접 열어보면 확실합니다.
+
+```
+https://github.com/iam10chung-cloud/life-magazine          → 열리면 이 이름
+https://github.com/iam10chung-cloud/life-weekend-digest   → 404 면 다른 이름
+```

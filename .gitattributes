@@ -1,0 +1,44 @@
+# Line endings, declared per file type.
+#
+# Windows checkouts want CRLF for .bat and LF for everything else. Without this
+# file git prints
+#
+#   warning: LF will be replaced by CRLF the next time Git touches it
+#
+# for every single file on the first commit, which buries the actual output.
+# Declaring the rules here silences it and, more importantly, stops .bat files
+# from being converted in a way that breaks cmd.exe.
+
+# ── Windows batch files MUST stay CRLF and ASCII ──────────────────────
+# cmd.exe reads the whole file as one line if the endings are LF, and decodes
+# it in the OEM codepage, so UTF-8 Korean becomes "???????".
+*.bat           text eol=crlf
+*.cmd           text eol=crlf
+
+# ── Shell scripts run on Linux/CI: keep LF ────────────────────────────
+*.sh            text eol=lf
+*.yml           text eol=lf
+*.yaml          text eol=lf
+
+# ── This file: LF ────────────────────────────────────────────────────
+.gitattributes  text eol=lf
+
+# ── Source: LF everywhere ─────────────────────────────────────────────
+*.py            text eol=lf
+*.md            text eol=lf
+*.txt           text eol=lf
+*.json          text eol=lf
+*.css           text eol=lf
+*.html          text eol=lf
+.env*           text eol=lf
+
+# ── Binary: never touch ───────────────────────────────────────────────
+*.png           binary
+*.jpg           binary
+*.jpeg          binary
+*.gif           binary
+*.woff2         binary
+*.woff          binary
+*.ttf           binary
+*.otf           binary
+*.pdf           binary

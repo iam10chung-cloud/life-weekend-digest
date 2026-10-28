@@ -104,33 +104,61 @@ if "!REPONAME!"=="" set REPONAME=life-weekend-digest
 git remote remove origin >nul 2>nul
 git remote add origin "https://github.com/!GHUSER!/!REPONAME!.git"
 
+
+REM The repository name is a guess. If the account already has a repo
+REM under a different name - which is common, people rename things -
+REM dead-ending here is unhelpful. Ask again instead of exiting.
+:askrepo
+git remote remove origin >nul 2>nul
+git remote add origin "https://github.com/!GHUSER!/!REPONAME!.git"
+
 echo.
-echo  Checking whether the repository exists ...
+echo  Checking  github.com/!GHUSER!/!REPONAME!  ...
 git ls-remote --heads origin >nul 2>nul
-if errorlevel 1 (
+if not errorlevel 1 (
+  echo  [OK]  repository found
+  goto :dopush
+)
+
+echo.
+echo  ------------------------------------------------------------
+echo   github.com/!GHUSER!/!REPONAME!  was not found.
+echo  ------------------------------------------------------------
+echo.
+echo   Two possibilities:
+echo.
+echo     A^) The repository has a different name.
+echo        Common if you created it earlier and renamed it.
+echo        Type the real name below and it will be tried again.
+echo.
+echo     B^) It does not exist yet.
+echo        Create it, then come back:
+echo          https://github.com/new
+echo          Name: !REPONAME!     Private
+echo          Do NOT tick "Add a README"
+echo.
+echo   Leave blank and press Enter to stop.
+echo.
+set "NEWNAME="
+set /p NEWNAME="  Repository name (or blank to stop): "
+if "!NEWNAME!"=="" (
   echo.
-  echo  ------------------------------------------------------------
-  echo   The repository does not exist yet.
-  echo  ------------------------------------------------------------
-  echo   GitHub cannot create it from here, and pushing to a
-  echo   missing repository always fails. Create it first:
+  echo  Stopped. Nothing was uploaded.
   echo.
-  echo     1. Open  https://github.com/new
-  echo     2. Name: !REPONAME!
-  echo     3. Private  ^(or Public if you prefer^)
-  echo     4. Do NOT tick "Add a README" - this folder has one
-  echo     5. Create repository
-  echo.
-  echo   Then run this file again. It will skip this step.
-  echo ------------------------------------------------------------
+  echo  Your work is saved in this folder and committed to git.
+  echo  To finish later, run this file again.
   echo.
   pause
   exit /b 1
 )
-echo  [OK]  repository found
+set "REPONAME=!NEWNAME!"
+goto :askrepo
 
+:dopush
 echo.
 echo  Pushing ...
+
+echo.
 git push -u origin main
 if errorlevel 1 (
   echo.

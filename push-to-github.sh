@@ -113,15 +113,17 @@ if ! git ls-remote --heads origin >/dev/null 2>&1; then
   echo "  GitHub에서는 이 스크립트가 저장소를 만들 수 없습니다."
   echo "  없는 저장소로 푸시하면 반드시 실패합니다."
   echo
-  echo "  먼저 만들어 주세요:"
+  echo "  두 가지 경우가 있습니다:"
   echo
-  echo "    1. https://github.com/new 열기"
-  echo "    2. 이름: $REPO_NAME"
-  echo "    3. Private 선택"
-  echo "    4. Add a README 체크하지 마세요 — 이 폴더에 이미 있습니다"
-  echo "    5. Create repository"
+  echo "    A. 저장소 이름이 다릅니다"
+  echo "       이미 만든 저장소가 있다면 그 이름으로 다시 실행하세요:"
+  echo "         bash push-to-github.sh $USER_NAME 실제이름"
   echo
-  echo "  그다음 이 스크립트를 다시 실행하면 이 단계를 건너뜁니다."
+  echo "    B. 저장소가 없습니다"
+  echo "       https://github.com/new 에서 만드세요"
+  echo "       이름: $REPO_NAME    Private    README  체크 금지"
+  echo
+  echo "  만든 뒤 이 스크립트를 다시 실행하면 이 단계를 건너뜁니다."
   echo " ──────────────────────────────────────────────"
   exit 1
 fi
