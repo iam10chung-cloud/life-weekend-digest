@@ -8,7 +8,7 @@
 #  1번째 줄      커버라인      표지에 크게 들어갑니다
 #  2번째 줄      스탠드퍼스트   커버라인 아래 한 줄
 #
-#  photo: assets/a.jpg     저장소 안의 이미지 (권장)
+#  photo: assets/summer.png     저장소 안의 이미지 (권장)
 #  photo: 3                이번 호 3번 기사 사진
 #  photo: https://.../a.jpg  이미지 URL
 #
