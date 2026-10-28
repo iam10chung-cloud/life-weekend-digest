@@ -1,0 +1,37 @@
+# ── generated output ──────────────────────────────────────────
+news_output/
+
+# ── send history: COMMITTED on purpose ────────────────────────
+# .state/seen.json is what stops the same story appearing in consecutive
+# issues. It must survive between runs.
+#
+# We commit it rather than using actions/cache because:
+#   - cache entries expire after 7 days of no access (a weekly job is right on
+#     that edge, and one skipped week wipes the history)
+#   - cache is not auditable; a commit shows exactly what was covered when
+#   - a cache restore miss is silent, and the symptom is "why is last week's
+#     article here again" three weeks later
+# So: tracked file, written by the workflow, committed back each run.
+.state/*
+!.state/seen.json
+!.state/.gitkeep
+
+# ── python ────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# ── secrets ───────────────────────────────────────────────────
+.env
+.env.*
+*.pem
+!sample.env
+
+# ── editors / os ──────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
