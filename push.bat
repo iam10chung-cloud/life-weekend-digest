@@ -82,12 +82,52 @@ echo  Pushing ...
 git push -u origin main
 if not errorlevel 1 goto :ok
 
+git fetch origin main --quiet 2>nul
+set "SHARED="
+for /f "tokens=*" %%b in ('git merge-base HEAD origin/main 2^>nul') do set "SHARED=%%b"
+
 echo.
 echo  ------------------------------------------------------------
-echo   Push rejected - the remote has commits this folder lacks.
+echo   Push rejected
 echo  ------------------------------------------------------------
-echo   Usually means the repository was edited on GitHub itself
-echo   ^(for example cover.txt was changed there^).
+
+if not "!SHARED!"=="" goto :diverged
+
+REM No common ancestor: this folder is a fresh copy with its own initial
+REM commit, and the remote holds an older upload. Pulling cannot help -
+REM every file conflicts. Replacing the remote is the correct action.
+echo   This folder and the remote have UNRELATED history.
+echo   This happens when a fresh zip is uploaded over an earlier one.
+echo.
+echo   The only workable fix is to replace the remote contents
+echo   with this folder.
+echo.
+echo   Replaced: the old commits on GitHub.
+echo   Kept    : every file in this folder.
+echo.
+set /p OVERWRITE="  Replace the remote contents? [y/N]: "
+if /i not "!OVERWRITE!"=="y" (
+  echo.
+  echo  Stopped. Nothing was pushed.
+  echo.
+  pause
+  exit /b 1
+)
+git push --force -u origin main
+if errorlevel 1 (
+  echo.
+  echo  [STOP] Force push failed. Check credentials:
+  echo         use a Personal Access Token, not a password.
+  echo.
+  pause
+  exit /b 1
+)
+goto :ok
+
+:diverged
+REM Shared history, remote just ahead - a normal rebase works here.
+echo   The remote has commits this folder does not have.
+echo   Usually means cover.txt or another file was edited on GitHub.
 echo.
 set /p PULLFIRST="  Pull those changes in first and retry? [Y/n]: "
 if /i "!PULLFIRST!"=="n" (
@@ -101,7 +141,7 @@ if /i "!PULLFIRST!"=="n" (
 git pull --rebase --autostash origin main
 if errorlevel 1 (
   echo.
-  echo  [STOP] Pull failed - there is a real conflict.
+  echo  [STOP] Pull hit a real conflict.
   echo         Resolve it manually, then push again.
   echo.
   pause

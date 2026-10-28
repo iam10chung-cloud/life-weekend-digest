@@ -62,6 +62,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="기사 썸네일 생략, 커버만")
     p.add_argument("--cover", metavar="FILE",
                    help="커버라인·스탠드퍼스트를 직접 지정하는 파일 (기본 cover.txt)")
+    p.add_argument("--show-cover", action="store_true",
+                   help="cover.txt 가 실제로 어떻게 읽히는지 진단")
     p.add_argument("--photo", metavar="SPEC",
                    help="표지 사진 지정: 기사 번호(3) · 파일 경로 · URL")
     p.add_argument("--write-cover", action="store_true",
@@ -71,6 +73,56 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--quiet", action="store_true")
     return p
 
+
+def _show_cover(args) -> None:
+    """Print exactly what the cover override resolves to, and why.
+
+    "I set summer.png and got a different photo" can fail at three places: the
+    line is commented out, the path is wrong, or the file never got committed.
+    This answers all three without running a collection cycle.
+    """
+    from lifedigest import override as ov_mod
+    from lifedigest import images as img_mod
+
+    ov = ov_mod.load(getattr(args, "cover", None))
+    path = getattr(ov, "source_path", None) or "(cover.txt 없음)"
+
+    print("\n--- cover.txt 진단 ---")
+    print(f"  파일      : {path}")
+
+    if not ov.used:
+        print("  상태      : 파일이 없거나 비어 있음 -> 자동 생성")
+        print("  해결      : cover.txt 에 문구 두 줄 또는 photo: 줄을 넣으세요")
+        print("--- 끝 ---\n")
+        return
+
+    print(f"  커버라인  : {ov.cover_line!r}")
+    print(f"  스탠드    : {ov.standfirst!r}")
+
+    if not ov.photo:
+        print("  사진      : (지정 없음) -> 자동 선택")
+        print("--- 끝 ---\n")
+        return
+
+    print(f"  사진 지정 : {ov.photo!r}")
+    if ov.photo.isdigit():
+        print("  해석      : 이번 호 기사 번호 -> 수집 후에야 확인 가능")
+        print("--- 끝 ---\n")
+        return
+
+    data = img_mod._load_forced_photo(ov.photo, [], {})
+    if data:
+        found = img_mod._NOTE.get("forced_photo_found_at")
+        print(f"  결과      : OK ({len(data):,} bytes)")
+        if found:
+            print(f"  실제 위치 : {found}")
+            print("              (지정한 경로와 다름 - 파일명으로 찾았습니다)")
+    else:
+        print("  결과      : 실패")
+        print(f"  이유      : {img_mod._NOTE.get('forced_photo_error')}")
+        for p in (img_mod._NOTE.get("forced_photo_tried") or []):
+            print(f"  찾아본 곳 : {p}")
+    print("--- 끝 ---\n")
 
 def next_issue_no(history, today=None) -> int:
     """ISO week number for the issue.
@@ -171,6 +223,10 @@ def check_key(provider: str | None) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
+    if getattr(args, "show_cover", False):
+        _show_cover(args)
+        return 0
+
     from lifedigest import collect as collect_mod
     from lifedigest import compose as compose_mod
     from lifedigest import history as history_mod
@@ -269,6 +325,16 @@ def main(argv: list[str] | None = None) -> int:
         # Actions log view shows the top of a step, so anything verbose printed
         # here is effectively invisible. These four lines are all that matter.
         say(f"[IMG] cover={src or 'none'} thumbs={got}/{len(picked)}")
+
+        # A specified photo that could not be used must never be silent: the
+        # symptom is a random article photo on the cover and no explanation.
+        if images.get("forced_photo_failed"):
+            say(f"[IMG] 지정 사진 사용 실패: {images['forced_photo_failed']}")
+            say(f"[IMG]   이유: {images.get('forced_photo_error')}")
+            for p in (images.get("forced_photo_tried") or []):
+                say(f"[IMG]   찾아본 경로: {p}")
+            say("[IMG]   → 자동 선택으로 대체했습니다")
+
         if images.get("cover_error"):
             say(f"[IMG] cover_error={images['cover_error']}")
         if images.get("ai_error"):

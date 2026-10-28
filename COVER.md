@@ -265,3 +265,213 @@ photo: assets/a.jpg
 | `photo: a.jpg` | 자동 | 지정 |
 | 둘 다 | 지정 | 지정 |
 | 빈 파일 | 자동 | 자동 |
+
+---
+
+## `#` 때문에 사진이 무시되는 문제
+
+**증상**: `photo: assets/summer.png` 를 넣었는데 표지에 전혀 다른 사진이 나온다.
+
+**원인**: 줄 맨 앞의 `#` 은 주석입니다.
+
+```
+# photo: assets/summer.png      <- 주석. 읽지 않음
+photo: assets/summer.png       <- 이래야 읽음
+```
+
+이전 템플릿이 예시를 전부 `# photo: ...` 로 보여줬기 때문에, 예시를 그 자리에서
+고치면 `#` 이 남습니다. 그러면 코드는 `photo:` 가 없는 것으로 보고 **자동 선택**을
+합니다. 그래서 엉뚱한 기사 사진이 표지가 됩니다.
+
+### 지금은 `#` 이 있어도 읽습니다
+
+```
+# photo: assets/summer.png              -> assets/summer.png
+photo: assets/summer.png   # 10월       -> assets/summer.png
+photo: "assets/summer.png"             -> assets/summer.png
+photo: assets\\summer.png              -> assets/summer.png
+# photo: assets/summer.png   저장소 안  -> assets/summer.png
+```
+
+### 우선순위
+
+| 파일 상태 | 결과 |
+|---|---|
+| `photo: a.png` (주석 아님) | a.png 사용 |
+| `photo:` (비어 있음) | 자동 선택 |
+| `# photo: a.png` 만 있음 | a.png 사용 |
+| `photo:` 비었고 `# photo: a.png` 있음 | 자동 선택 (빈 줄이 우선) |
+
+**빈 `photo:` 는 "자동으로 골라라"는 뜻입니다.** 주석 예시보다 우선합니다.
+그래서 템플릿을 그대로 쓰면 자동 선택이 되고, 예시 주석이 끼어들지 않습니다.
+
+### 그래도 지금 템플릿을 권합니다
+
+`cover.txt` 4번째 줄이 이렇게 되어 있습니다.
+
+```
+photo:
+```
+
+여기에 경로만 붙이면 됩니다. `#` 을 지울 필요가 없습니다.
+
+```
+photo: assets/covers/summer.png
+```
+
+---
+
+## 사진을 지정했는데 안 될 때
+
+이제 로그가 이유를 알려줍니다.
+
+```
+[IMG] 지정 사진 사용 실패: assets/summer.png
+[IMG]   이유: assets/summer.png: 파일을 찾을 수 없습니다
+[IMG]   찾아본 경로: /home/runner/work/.../assets/summer.png
+[IMG]   -> 자동 선택으로 대체했습니다
+```
+
+| 로그의 이유 | 해결 |
+|---|---|
+| 파일을 찾을 수 없습니다 | 경로 확인 — `assets/` 를 빼먹지 않았는지 |
+| 이미지로 읽을 수 없습니다 | 파일이 손상됨, 또는 확장자만 이미지 |
+| 파일이 비어 있습니다 | 업로드 실패 |
+| 읽기 실패 | 권한 문제 (드묾) |
+
+이전에는 **아무 말 없이** 다른 사진을 골랐습니다.
+그게 "설정했는데 왜 딴 사진이" 의 원인이었습니다.
+
+---
+
+## 사진이 안 바뀔 때 — 30초 진단
+
+```
+python life_digest.py --show-cover
+```
+
+`cover.txt` 가 **실제로 어떻게 읽히는지** 그대로 보여줍니다. 수집을 돌리지 않습니다.
+
+### 정상
+
+```
+--- cover.txt 진단 ---
+  파일      : /repo/cover.txt
+  사진 지정 : 'assets/summer.png'
+  결과      : OK (412,904 bytes)
+--- 끝 ---
+```
+
+### 파일이 다른 폴더에 있을 때
+
+```
+  사진 지정 : 'assets/summer.png'
+  결과      : OK (412,904 bytes)
+  실제 위치 : /repo/summer.png
+              (지정한 경로와 다름 - 파일명으로 찾았습니다)
+```
+
+**이제 파일명만 맞으면 폴더가 달라도 찾습니다.** 루트에 올렸든 `assets/covers/` 에
+올렸든 `summer.png` 라는 이름이면 사용합니다. 가장 흔한 실수를 흡수하기 위해서입니다.
+
+### 파일이 아예 없을 때
+
+```
+  사진 지정 : 'assets/summer.png'
+  결과      : 실패
+  이유      : assets/summer.png: 파일을 찾을 수 없습니다
+  찾아본 곳 : /repo/assets/summer.png
+--- 끝 ---
+```
+
+이 경우 GitHub에서 **실제로 커밋되었는지** 확인하세요. 로컬에만 있고 푸시가 안 됐거나,
+`.gitignore` 에 걸렸을 수 있습니다.
+
+### 아예 지정이 안 된 것처럼 나올 때
+
+```
+  사진      : (지정 없음) -> 자동 선택
+```
+
+`photo:` 줄이 없거나 값이 비어 있습니다.
+
+---
+
+## GitHub에서 바로 확인하는 법
+
+로컬이 없어도 됩니다. **Actions 실행 로그** 첫 부분에서:
+
+```
+[IMG] cover=photo thumbs=2/8          <- 지정 사진 사용됨
+[IMG] cover=auto-fallback             <- 지정 실패, 자동으로 대체
+[IMG] 지정 사진 사용 실패: assets/summer.png
+[IMG]   이유: 파일을 찾을 수 없습니다
+```
+
+`cover=photo` 가 아니면 지정이 먹지 않은 것입니다. 바로 위 줄에 이유가 있습니다.
+
+---
+
+## 설정이 지워지는 문제 — `.life-cover` 를 쓰세요
+
+**증상**: `photo:` 에 경로를 넣었는데, 폴더를 새로 받은 뒤로 표지가 다시 자동 선택이 된다.
+
+**원인**: `cover.txt` 는 프로그램과 함께 배포되는 파일입니다.
+새 zip으로 폴더를 통째로 교체하면 당신이 고친 내용이 템플릿으로 덮어써집니다.
+
+### 해결 — `.life-cover`
+
+같은 폴더에 `.life-cover` 라는 파일을 만들면 이쪽이 우선합니다.
+이 이름의 파일은 배포본에 없으므로, zip을 새로 받아도 남습니다.
+
+```
+.life-cover        <- 당신 설정. 우선 적용. 업데이트에 안 지워짐
+cover.txt          <- 배포용 기본값. 업데이트하면 덮어써짐
+```
+
+내용 형식은 `cover.txt` 와 같습니다.
+
+```
+가을, 서두르지 않는 걸음
+이번 주 여덟 편은 걷는 일과 머무는 일에 대한 기록입니다.
+
+photo: assets/covers/summer.png
+```
+
+### 확인
+
+```
+python life_digest.py --show-cover
+```
+
+```
+  파일      : /repo/.life-cover      <- 이 줄이 .life-cover 면 정상
+  사진 지정 : assets/covers/summer.png
+  결과      : OK (412,904 bytes)
+```
+
+`파일` 이 `cover.txt` 로 나오면 `.life-cover` 가 없거나 이름이 틀린 것입니다.
+앞의 점을 빼먹으면 인식하지 않습니다.
+
+### GitHub 웹에서 만들기
+
+1. 저장소 루트에서 Add file → Create new file
+2. 파일 이름: `.life-cover`  (앞의 점 포함)
+3. 내용에 문구 세 줄 입력
+4. Commit changes
+
+Windows 탐색기에서는 점으로 시작하는 이름을 만들기 어렵습니다.
+GitHub 웹에서 만드는 편이 확실합니다.
+
+---
+
+## 기본값도 이제 사진이 지정되어 있습니다
+
+`cover.txt` 4번째 줄이 비어 있지 않습니다.
+
+```
+photo: assets/sample-cover-photo.jpg
+```
+
+폴더를 새로 받아도 자동 선택이 아니라 이 사진이 표지가 됩니다.
+바꾸려면 이 줄의 경로만 고치세요.

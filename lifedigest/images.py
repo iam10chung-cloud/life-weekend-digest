@@ -47,6 +47,10 @@ RULE = (213, 202, 180)
 PERSIMMON = (210, 96, 58)
 PINE = (71, 107, 82)
 
+# Filled in when a forced cover photo could not be used, so the CLI can say why
+# instead of silently choosing something else.
+_NOTE = {}
+
 MAX_W = 640
 JPEG_Q = 78
 
@@ -233,7 +237,17 @@ def _downscale(data: bytes, max_w: int = MAX_W, quality: int = JPEG_Q) -> bytes 
     try:
         img = Image.open(io.BytesIO(data))
         img.load()
-        if img.mode not in ("RGB", "L"):
+        # Transparency must be flattened onto PAPER, not onto black.
+        # convert("RGB") discards the alpha channel and every transparent
+        # pixel becomes (0,0,0) - a transparent PNG (a cut-out subject, a
+        # logo, a shape exported from a design tool) would arrive with a
+        # black field where the cut-out was.
+        if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+            img = img.convert("RGBA")
+            bg = Image.new("RGB", img.size, PAPER)
+            bg.paste(img, mask=img.split()[-1])
+            img = bg
+        elif img.mode not in ("RGB", "L"):
             img = img.convert("RGB")
         if img.width > max_w:
             h = round(img.height * max_w / img.width)
@@ -573,7 +587,15 @@ def collect_images(articles, issue, issue_label: str,
         photo, why, photo_idx = forced, None, None
         result["cover_source_note"] = f"지정: {forced_photo}"
     else:
+        if forced_photo:
+            # They asked for a specific picture and we could not use it. Falling
+            # back silently is how "I set summer.png but got a weightlifter"
+            # happens - say so, loudly, and carry the reason.
+            result["forced_photo_failed"] = forced_photo
+            result["forced_photo_error"] = _NOTE.get("forced_photo_error", "알 수 없음")
+            result["forced_photo_tried"] = _NOTE.get("forced_photo_tried", [])
         photo, why, photo_idx = _pick_cover_photo(pool, articles=articles, explain=True)
+        result["cover_source"] = "auto-fallback" if forced_photo else result.get("cover_source")
     if photo is None:
         _spare = _fetch_spare_photo(workers=workers)
         if _spare:
@@ -607,7 +629,19 @@ def collect_images(articles, issue, issue_label: str,
             if small:
                 result["cover_preview"] = preview
                 result["cover"] = (f"cover-{_sha(small)}@life-and", small)
-                result["cover_source"] = "photo"
+                # Name the actual origin. Stamping "photo" here overwrote the
+                # forced-photo failure flag, so a run where the requested file
+                # was missing still logged "cover: photo" while showing some
+                # unrelated article photograph.
+                if forced is not None:
+                    result["cover_source"] = "forced-photo"
+                elif result.get("forced_photo_failed"):
+                    # A specified file was asked for, could not be read, and an
+                    # article photo was used instead. Never report this as a
+                    # success.
+                    result["cover_source"] = "auto-fallback"
+                else:
+                    result["cover_source"] = "photo"
 
     if result["cover"] is None:
         try:
@@ -624,6 +658,31 @@ def collect_images(articles, issue, issue_label: str,
     return result
 
 
+
+def _find_by_name(filename: str) -> str | None:
+    """Search the repo for a file by name, skipping noise directories.
+
+    Exact-path lookup fails the moment a file is one folder off, which is the
+    most common mistake ("I uploaded it, why is it ignored"). Prefer the
+    shallowest match so assets/x.png beats archive/2026/old/x.png.
+    """
+    if not filename:
+        return None
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(here)
+    skip = {".git", "node_modules", "__pycache__", "news_output", ".state",
+            ".venv", "venv", "dist", "build"}
+    target = filename.lower()
+    matches = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in skip]
+        for fn in filenames:
+            if fn.lower() == target:
+                matches.append(os.path.join(dirpath, fn))
+    if not matches:
+        return None
+    matches.sort(key=lambda p: (p.count(os.sep), len(p)))
+    return matches[0]
 
 def _load_forced_photo(spec: str, articles, pool):
     """Resolve a forced cover photo. Returns bytes or None.
@@ -663,14 +722,45 @@ def _load_forced_photo(spec: str, articles, pool):
     # file path
     here = os.path.dirname(os.path.abspath(__file__))
     repo = os.path.dirname(here)
+    tried = []
     for base in (os.getcwd(), repo, here):
         p = spec if os.path.isabs(spec) else os.path.join(base, spec)
+        tried.append(p)
         if os.path.exists(p):
             try:
                 with open(p, "rb") as fh:
-                    return _downscale(fh.read(), max_w=1400)
-            except Exception:
+                    data = fh.read()
+            except Exception as exc:
+                _NOTE["forced_photo_error"] = f"{spec}: 읽기 실패 ({type(exc).__name__})"
                 return None
+            if not data:
+                _NOTE["forced_photo_error"] = f"{spec}: 파일이 비어 있습니다"
+                return None
+            out = _downscale(data, max_w=1400)
+            if out is None:
+                _NOTE["forced_photo_error"] = (
+                    f"{spec}: 이미지로 읽을 수 없습니다 (손상되었거나 지원하지 않는 형식)"
+                )
+                return None
+            return out
+
+    # Not at the stated path. Look for a file with that name anywhere in the
+    # repo — people routinely upload to the root, or to assets/ when the line
+    # says assets/covers/, and making them hunt for it is unnecessary.
+    found = _find_by_name(os.path.basename(spec))
+    if found:
+        try:
+            with open(found, "rb") as fh:
+                data = fh.read()
+            out = _downscale(data, max_w=1400)
+            if out is not None:
+                _NOTE["forced_photo_found_at"] = found
+                return out
+        except Exception:
+            pass
+
+    _NOTE["forced_photo_error"] = f"{spec}: 파일을 찾을 수 없습니다"
+    _NOTE["forced_photo_tried"] = tried[:3]
     return None
 
 

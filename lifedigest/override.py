@@ -23,10 +23,16 @@ override", and the caller falls back to generated copy.
 
 from __future__ import annotations
 
+import re
+
 import os
 from dataclasses import dataclass
 
-DEFAULT_NAMES = ("cover.txt", ".life-cover")
+# .life-cover is checked BEFORE cover.txt on purpose. Replacing the folder with
+# a fresh zip overwrites cover.txt (it ships in every release), which is how a
+# hand-set photo path silently reverted to the template. Nothing ships a
+# .life-cover, so settings written there survive an update.
+DEFAULT_NAMES = (".life-cover", "cover.txt")
 
 
 @dataclass
@@ -69,30 +75,83 @@ def _candidate_paths(explicit: str | None) -> list[str]:
     return paths
 
 
+def _looks_like_path(v: str) -> bool:
+    """True if a value plausibly names an image rather than being prose."""
+    if not v:
+        return False
+    if v.isdigit():
+        return True
+    if v.startswith("http"):
+        return True
+    if " " in v or "\t" in v:
+        return False
+    return bool(re.search(r"\.[A-Za-z0-9]{2,5}$", v))
+
+
+def _clean_photo(value: str) -> str:
+    """Tidy a photo spec typed by hand.
+
+    Handles the things people actually write:
+      # photo: assets/a.png        -> assets/a.png
+      photo: assets/a.png   # 메모   -> assets/a.png
+      photo: "assets/a.png"        -> assets/a.png
+      photo: assets\a.png          -> assets/a.png   (Windows separator)
+    """
+    v = (value or "").strip()
+    # a trailing inline comment
+    v = re.split(r"\s+#", v)[0].strip()
+    # wrapping quotes
+    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+        v = v[1:-1]
+    # Windows path separator -> forward slashes
+    v = v.replace("\\", "/")
+    v = v.strip()
+
+    # The shipped template writes examples as
+    #   # photo: assets/summer.png     저장소 안의 이미지 (권장)
+    # so once the hash is stripped there is a Korean explanation glued to the
+    # path. A real path has no whitespace, so cut at the first run of 2+ spaces
+    # or any space followed by a non-ASCII character.
+    v = re.split(r"\s{2,}|\s+(?=[^\x00-\x7F])", v)[0]
+    return v.strip()
+
+
 def _parse(text: str) -> Override:
     lines: list[str] = []
     photo = ""
-    # Two passes: metadata (`photo:`) may appear anywhere, and a blank line
-    # after the two content lines must not swallow it. Reading the whole file
-    # for `photo:` first keeps the file format forgiving — a person editing this
-    # by hand should not have to remember line ordering.
+    # Collect every photo candidate, then choose by priority.
+    #
+    # Why not "first match wins": the file ships with commented examples like
+    #     #      photo: assets/covers/summer.png
+    #     #  photo: 로 지정하면 자동 검사를 건너뜁니다.
+    # Those parse to a path and to the word "로" respectively. Taking the last
+    # match set photo="로"; taking the first would silently adopt an example.
+    #
+    # Priority: an uncommented `photo:` line always wins, empty included — an
+    # empty one means "no photo, choose automatically". Only when no plain line
+    # exists do commented examples get considered, and then only if the value
+    # actually looks like a path.
+    plain_photo = None      # value of an uncommented photo: line (may be "")
+    commented = []          # values from commented examples
     for raw in (text or "").splitlines():
         line = raw.strip()
-        if not line or line.startswith("#"):
+        if not line:
             continue
-        if line.lower().startswith("photo:"):
-            photo = line.split(":", 1)[1].strip()
+        is_comment = line.startswith("#")
+        probe = line.lstrip("#").strip() if is_comment else line
+        if not probe.lower().startswith("photo:"):
+            continue
+        value = _clean_photo(probe.split(":", 1)[1].strip())
+        if is_comment:
+            if _looks_like_path(value):
+                commented.append(value)
+        elif plain_photo is None:
+            plain_photo = value
 
-    for raw in (text or "").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
-            continue
-        if line.lower().startswith("photo:"):
-            continue
-        lines.append(line)
-        if len(lines) == 2:
-            break
-
+    if plain_photo is not None:
+        photo = plain_photo
+    elif commented:
+        photo = commented[0]
     cover = lines[0] if len(lines) > 0 else ""
     stand = lines[1] if len(lines) > 1 else ""
     return Override(cover_line=cover[:80], standfirst=stand[:160],
