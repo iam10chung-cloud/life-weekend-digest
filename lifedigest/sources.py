@@ -1,25 +1,24 @@
-"""Feed sources for LIFE & Weekend Papers.
+"""Feed sources for LIFE & Weekend Papers — 컨셉 우선 개정판 (2026-10-29).
 
-Every URL in this file was probed live before being included. Feeds that
-returned 404 / SSL errors / zero items are listed in DEAD_FEEDS with the reason,
-so nobody re-adds them by accident.
+파이프라인 원칙 (이번 개정으로 확정)
+------------------------------------
+1. 컨셉이 먼저다. 이번 주 컨셉과 검색어를 concept.txt 에 적으면 그 키워드로
+   Google News 검색이 자동 추가된다. 파일이 없으면 아래 고정 축만으로 수집.
+2. 피드는 기획 의도 세 축 — 생활건강 · 레저 · 생활 상식 — 에만 맞춘다.
+   사진 확보를 위해 패션·업계 매체를 싣던 이전 방식은 폐지한다.
+   표지 사진은 이제 사용자가 직접 만들어 `photo:` 로 지정하므로
+   "피드에서 사진이 나올까"는 고민 자체가 사라진다.
+3. 업체 소개 · 홍보성 · 행사 판매 기사는 tone.py 의 하드 차단과
+   여기의 낮은 base_score 로 이중으로 걸러낸다.
 
-Design notes
-------------
-Google News topic queries are the backbone: they are stable, they cover
-hundreds of publications at once, and — critically — they support the
-`when:Nd` operator, which is what makes a weekly cadence possible. Without a
-time window a query returns ~100 items many months old; with `when:7d` the same
-query returns ~30 items, all genuinely from the last week.
-
-Direct publication feeds are the character of the magazine. They are sampled
-less often (smaller volume, higher hit rate) and they carry a higher base score
-in the tone filter, because a travel magazine's feature is more likely to read
-like a magazine feature than a wire story is.
+Google News topic queries remain the backbone: stable, and the `when:Nd`
+operator is what makes a weekly cadence possible. Direct publication feeds
+are kept to four outlets that actually write reader-facing copy.
 """
 
 from __future__ import annotations
 
+import os
 import urllib.parse
 from dataclasses import dataclass
 
@@ -44,54 +43,105 @@ def _gn(q: str) -> str:
 
 
 # --------------------------------------------------------------------------
-# Google News topic queries — grouped by the two editorial beats.
-# `when:` windows are tuned per beat: travel news decays fast (7d), slower
-# lifestyle/wellness features need a wider net (14-30d) to find essays.
+# 고정 축 — 기획 의도 3축 + (창간 의도인) 여행레저의 서정 계열.
+# 쿼리별 `when:` 창은 기사 성격에 맞게 유지: 뉴스성 쿼리는 7d,
+# 에세이·상식처럼 늙지 않는 글은 14-30d.
 # --------------------------------------------------------------------------
 TOPIC_QUERIES: list[Source] = [
-    # ── LIFESTYLE / WELLNESS ────────────────────────────────────────────
-    Source("gn_sleep",      "수면 습관",        _gn("수면 습관 when:7d"),        "query", 0.0, 4),
-    Source("gn_burnout",    "번아웃",           _gn("번아웃 when:14d"),          "query", 0.4, 4),
-    Source("gn_walk",       "산책 코스",        _gn("산책 코스 when:7d"),        "query", 0.5, 4),
-    Source("gn_running",    "러닝",             _gn("러닝 when:7d"),             "query", 0.0, 3),
-    Source("gn_diet",       "식단 관리",        _gn("식단 관리 when:7d"),        "query", 0.0, 4),
-    Source("gn_meditate",   "명상",             _gn("명상 마음챙김 when:14d"),   "query", 0.6, 3),
-    Source("gn_wellness",   "웰니스",           _gn("웰니스 when:14d"),          "query", 0.0, 4),
-    Source("gn_slow",       "슬로우 라이프",    _gn('"슬로우 라이프" when:30d'), "query", -0.3, 3),
+    # ── 축 1: 생활건강 ──────────────────────────────────────────────────
+    Source("gn_sleep",     "수면 습관",     _gn("수면 습관 when:7d"),            "query", 0.0, 3),
+    Source("gn_burnout",   "번아웃",        _gn("번아웃 when:14d"),              "query", 0.4, 3),
+    Source("gn_diet",      "식단 관리",     _gn("식단 관리 when:7d"),            "query", 0.0, 3),
+    Source("gn_meditate",  "명상·마음챙김", _gn("명상 마음챙김 when:14d"),       "query", 0.6, 3),
+    Source("gn_wellness",  "웰니스",        _gn("웰니스 when:14d"),              "query", 0.0, 3),
+    Source("gn_htip",      "건강 상식",     _gn("건강 상식 when:14d"),           "query", 0.7, 4),
 
-    # ── LEISURE / TRAVEL ────────────────────────────────────────────────
-    Source("gn_weekend",    "주말여행",         _gn("주말여행 when:7d"),         "query", 0.6, 5),
-    Source("gn_daytrip",    "당일치기",         _gn("당일치기 여행 when:7d"),    "query", 0.6, 5),
-    Source("gn_hocance",    "호캉스",           _gn("호캉스 when:7d"),           "query", -0.2, 3),
-    Source("gn_camping",    "캠핑",             _gn("캠핑 when:7d"),             "query", 0.2, 4),
-    Source("gn_train",      "기차여행",         _gn("기차 여행 when:14d"),       "query", 0.7, 4),
-    Source("gn_island",     "섬여행",           _gn("섬 여행 when:14d"),         "query", 0.7, 4),
-    Source("gn_food_trip",  "미식여행",         _gn("미식 여행 when:7d"),        "query", 0.6, 5),
-    Source("gn_travel_essay","여행 에세이",     _gn("여행 에세이 when:30d"),     "query", 0.9, 4),
+    # ── 축 2: 레저 ─────────────────────────────────────────────────────
+    Source("gn_walk",      "걷기 습관",     _gn("걷기 습관 when:7d"),            "query", 0.4, 3),
+    Source("gn_running",   "러닝",          _gn("러닝 when:7d"),                 "query", 0.0, 3),
+    Source("gn_hiking",    "등산·트레킹",   _gn("등산 트레킹 when:7d"),          "query", 0.5, 3),
+    Source("gn_bike",      "자전거 라이딩", _gn("자전거 라이딩 when:7d"),        "query", 0.5, 3),
+    Source("gn_camping",   "캠핑",          _gn("캠핑 when:7d"),                 "query", 0.2, 3),
+
+    # ── 축 3: 생활 상식 ────────────────────────────────────────────────
+    Source("gn_lifetip",   "생활 상식",     _gn("생활 상식 when:14d"),           "query", 0.7, 4),
+    Source("gn_clean",     "청소·정리",     _gn("청소 정리 노하우 when:14d"),    "query", 0.5, 3),
+    Source("gn_foodtip",   "식품 보관",     _gn("음식 보관 유통기한 when:14d"),  "query", 0.5, 3),
+    Source("gn_season",    "제철 음식",     _gn("제철 음식 when:14d"),           "query", 0.4, 3),
+
+    # ── 여행레저 (창간 의도 축 — 업체·상품 보도가 섞이지 않는 계열만) ──
+    Source("gn_weekend",   "주말여행",      _gn("주말여행 when:7d"),             "query", 0.6, 4),
+    Source("gn_daytrip",   "당일치기 여행", _gn("당일치기 여행 when:7d"),        "query", 0.6, 4),
+    Source("gn_train",     "기차여행",      _gn("기차 여행 when:14d"),           "query", 0.7, 3),
+    Source("gn_island",    "섬여행",        _gn("섬 여행 when:14d"),             "query", 0.7, 3),
+    Source("gn_travel_essay", "여행 에세이", _gn("여행 에세이 when:30d"),         "query", 0.9, 4),
 ]
 
 # --------------------------------------------------------------------------
-# Direct publication feeds — the tone carriers. Live-probed.
+# Direct publication feeds — 4 곳만 남겼다.
+#
+# 개정 전에는 표지 사진 확보를 위해 마리끌레르(base 0.9)·우먼센스·식품음료신문·
+# 트래블데일리·투어코리아·여행신문까지 싣는 바, 업계 보도·홍보성 기사가 후보군의
+# 상당수를 차지했다. 표지는 사용자 지정 사진을 쓰므로, 이제 피드 선정 기준은
+# 오직 "독자용 글을 쓰는가" 하나다.
 # --------------------------------------------------------------------------
 PUBLICATION_FEEDS: list[Source] = [
-    Source("traveltimes", "여행신문",     "https://www.traveltimes.co.kr/rss/allArticle.xml", "feed", 0.3, 4),
-    Source("foodnews",    "식품음료신문", "https://www.foodnews.co.kr/rss/allArticle.xml",    "feed", 0.2, 3),
-    Source("marieclaire", "마리끌레르",   "https://www.marieclairekorea.com/feed/",           "feed", 0.9, 3),
-    Source("kormedi",     "코메디닷컴",   "https://kormedi.com/feed/",                        "feed", -0.2, 3),
-    Source("seoul_life",  "서울신문",     "https://www.seoul.co.kr/xml/rss/rss_life.xml",     "feed", 0.0, 3),
-    Source("hani_all",    "한겨레",       "https://www.hani.co.kr/rss/",                      "feed", 0.1, 2),
-
-    # Photo-capable sources, added after probing: each serves og:image on 3/3
-    # sampled articles, which is what makes a photographic cover possible at all.
-    # Google News rows never expose the publisher's image, so the direct-feed
-    # share of the candidate pool is the real constraint on cover quality.
-    Source("traveldaily",  "트래블데일리", "https://www.traveldaily.co.kr/rss/allArticle.xml", "feed", 0.4, 4),
-    Source("tourkorea",    "투어코리아",   "https://www.tournews21.com/rss/allArticle.xml",    "feed", 0.3, 3),
-    Source("womansense",   "우먼센스",     "https://www.womansense.co.kr/rss/allArticle.xml",  "feed", 0.2, 3),
-    Source("khealth",      "헬스경향",     "https://www.k-health.com/rss/allArticle.xml",      "feed", 0.1, 3),
+    Source("kormedi",    "코메디닷컴", "https://kormedi.com/feed/",                    "feed", 0.2, 3),
+    Source("khealth",    "헬스경향",   "https://www.k-health.com/rss/allArticle.xml",  "feed", 0.3, 3),
+    Source("seoul_life", "서울신문",   "https://www.seoul.co.kr/xml/rss/rss_life.xml", "feed", 0.0, 2),
+    Source("hani_all",   "한겨레",     "https://www.hani.co.kr/rss/",                  "feed", 0.1, 2),
 ]
 
-ALL_SOURCES: list[Source] = TOPIC_QUERIES + PUBLICATION_FEEDS
+
+# --------------------------------------------------------------------------
+# concept.txt — 이번 주 컨셉이 기사 수집으로 이어지는 지점.
+#
+# 형식 (저장소 루트, UTF-8):
+#     가을 아침 산책          ← 첫 줄: 이번 주 컨셉 (기록용)
+#     검색: 아침 산책 습관     ← `검색:` 줄마다 Google News 검색 추가 (최대 6개)
+#     검색: 가을 산책 코스
+#
+# `#` 로 시작하는 줄은 주석. 파일이 없으면 고정 축만으로 수집한다.
+# cover.txt 처럼 업데이트에 지워지지 않도록 `.life-concept` 가 우선한다.
+# --------------------------------------------------------------------------
+_CONCEPT_NAMES = (".life-concept", "concept.txt")
+
+
+def _concept_paths() -> list[str]:
+    here = os.path.dirname(os.path.abspath(__file__))
+    repo = os.path.dirname(here)
+    return [os.path.join(base, n) for base in (os.getcwd(), repo) for n in _CONCEPT_NAMES]
+
+
+def load_concept() -> dict:
+    """concept.txt 를 읽어 {'concept', 'queries', 'file'} 를 돌려준다. 절대 raise 하지 않는다."""
+    for path in _concept_paths():
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                lines = [ln.strip() for ln in fh if ln.strip() and not ln.strip().startswith("#")]
+        except OSError:
+            continue
+        if not lines:
+            continue
+        queries = [ln.split(":", 1)[1].strip() for ln in lines
+                   if ln.startswith("검색") and ":" in ln]
+        queries = [q for q in queries if q]
+        concept = next((ln for ln in lines if not ln.startswith("검색")), "")
+        if concept or queries:
+            return {"concept": concept[:80], "queries": queries[:6],
+                    "file": os.path.basename(path)}
+    return {"concept": "", "queries": [], "file": ""}
+
+
+def _concept_sources() -> list[Source]:
+    c = load_concept()
+    out: list[Source] = []
+    for i, q in enumerate(c["queries"], 1):
+        out.append(Source(f"concept_{i}", f"컨셉·{q}", _gn(f"{q} when:7d"), "query", 0.5, 3))
+    return out
+
+
+ALL_SOURCES: list[Source] = TOPIC_QUERIES + PUBLICATION_FEEDS + _concept_sources()
 
 # Probed and confirmed unusable — do not re-add without re-testing.
 DEAD_FEEDS: dict[str, str] = {
