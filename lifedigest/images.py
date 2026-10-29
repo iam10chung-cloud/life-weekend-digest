@@ -74,6 +74,10 @@ _REJECT_HOSTS = (
 _MIN_PHOTO_PX = 420
 
 
+# og:image URL에 이 문자열이 있으면 로고·배너로 보고 거른다
+_LOGO_URL_HINTS = ("logo", "sns_", "og_default", "default_og", "/banner", "topbar")
+
+
 def _reject_url(url: str) -> bool:
     low = (url or "").lower()
     return any(h in low for h in _REJECT_HOSTS)
@@ -221,6 +225,9 @@ def _plausible_photo(data: bytes) -> bool:
         if w < _MIN_PHOTO_PX:
             return False
         ratio = w / h if h else 1
+        # 신문사 로고 배너는 기사 사진과 달리 지나치게 납작하거나 길쭉하다
+        if ratio >= 2.6 or ratio <= 0.45:
+            return False
         if 0.92 <= ratio <= 1.08 and max(w, h) < 700:
             return False
         return True
@@ -257,6 +264,36 @@ def _downscale(data: bytes, max_w: int = MAX_W, quality: int = JPEG_Q) -> bytes 
         return out.getvalue()
     except Exception:
         return None
+
+
+def _looks_like_logo(data: bytes) -> bool:
+    """신문사 로고 배너를 걸러낸다.
+
+    RSS·기사 페이지의 og:image 가 기사 사진이 아니라 출처 매체의 로고인
+    경우가 있다 (라이프 섹션에서 특히 잦다). 로고는 단색 바탕 위에
+    글자·심볼만 얹힌 배너라는 공통점이 있으므로, 사진과 두 신호로 가른다:
+      1. 최다 색(바탕) 비율 — 로고는 과반 이상이 같은 색 바탕
+      2. 색 분포 폭 — 사진은 흐린 것도 수십 버킷, 로고는 몇 개뿐
+    실제 사진 한 장을 잘못 지우는 것보다 로고가 실리는 것이 나쁘다는
+    판단으로 경계는 넉넉히 잡되, 그라데이션 하늘 같은 최소 사진은 살린다.
+    """
+    try:
+        from collections import Counter
+        from PIL import Image
+        img = Image.open(io.BytesIO(data)).convert("RGB")
+        img.load()
+        w, h = img.size
+        small = img.resize((max(1, min(120, w)), max(1, min(60, h))))
+        px = list(small.getdata())
+        n = len(px) or 1
+        buckets = Counter((r // 24, g // 24, b // 24) for r, g, b in px)
+        if buckets.most_common(1)[0][1] / n >= 0.70:
+            return True
+        if len(buckets) <= 12:
+            return True
+        return False
+    except Exception:
+        return False
 
 
 def _og_image(html_text: str) -> str | None:
@@ -322,6 +359,9 @@ def fetch_article_image(url: str, timeout: int = 12, max_w: int = MAX_W) -> byte
             return None
         if _reject_url(img_url):
             return None
+        # URL 자체가 로고·배너 파일을 가리키면 내려받지 않는다
+        if any(h in img_url.lower() for h in _LOGO_URL_HINTS):
+            return None
 
         img = requests.get(img_url, headers=headers, timeout=timeout)
         if img.status_code != 200 or len(img.content) < 2000:
@@ -339,6 +379,9 @@ def fetch_article_image(url: str, timeout: int = 12, max_w: int = MAX_W) -> byte
         except Exception:
             pass
         if _is_headshot(img.content):
+            return None
+        # 위 조형 검사를 통과한 단색 배너(신문사 로고)를 최종 거른다
+        if _looks_like_logo(img.content):
             return None
         return _downscale(img.content, max_w=max_w)
     except Exception:
