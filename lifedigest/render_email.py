@@ -294,12 +294,12 @@ def render_email(articles: list[Article], issue: ComposedIssue,
                     line-height:17px;letter-spacing:0.16em;text-transform:uppercase;
                     color:{MUTED};">
                   LIFE &amp; &mdash; {esc(subtitle)}<br>
-                  매주 목요일 저녁에 도착합니다
+                  매주 금요일 아침에 도착합니다 
                 </td>
                 <td align="right" style="padding:20px 0 0 0;font-family:{MONO};
                     font-size:10px;line-height:17px;letter-spacing:0.16em;
                     text-transform:uppercase;color:{MUTED};">
-                  {esc(issue.engine)}
+                  WEEKEND DESK
                 </td>
               </tr>
             </table>
