@@ -259,7 +259,7 @@ def render_email(articles: list[Article], issue: ComposedIssue,
                 <td style="padding:20px 24px 20px 24px;">
                   <div style="font-family:{MONO};font-size:10px;line-height:16px;
                        letter-spacing:0.22em;text-transform:uppercase;color:{ACCENT};">
-                    이번 호 &middot; {esc(issue.theme)}
+                    이번 호 &middot; {esc(issue.standfirst)}
                   </div>
                   {issue_text}
                 </td>
