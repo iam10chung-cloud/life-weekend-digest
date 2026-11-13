@@ -44,7 +44,7 @@ RULE = "#D8CEBC"
 SERIF = "Georgia, 'Times New Roman', serif"
 MONO = "'Courier New', Courier, monospace"
 
-LIFESTYLE_TOPICS = {"sleep", "food", "move", "mind", "skin"}
+LIFESTYLE_TOPICS = {"sleep", "food", "move", "mind", "skin", "health"}
 
 
 def esc(s: str) -> str:
