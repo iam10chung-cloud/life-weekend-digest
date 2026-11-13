@@ -18,7 +18,7 @@ from .compose import ComposedIssue
 from .collect import Article
 from .tone import topic_label
 
-LIFESTYLE_TOPICS = {"sleep", "food", "move", "mind", "skin"}
+LIFESTYLE_TOPICS = {"sleep", "food", "move", "mind", "skin", "health"}
 
 
 def esc(s: str) -> str:
