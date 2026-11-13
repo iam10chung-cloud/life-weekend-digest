@@ -136,8 +136,11 @@ def load_concept() -> dict:
 def _concept_sources() -> list[Source]:
     c = load_concept()
     out: list[Source] = []
+    # 2026-11-13 개정 (No. 46 실측): 컨셉 '단풍' 기사가 8편 중 0편, 보도자료가
+    # 4편. 컨셉 기사가 톤 점수 경쟁에서 밀리지 않게 base 0.5→1.2, 상한 3→5.
+    # 컨셉 검색 기사에도 하드 블록(보도자료 차단)은 그대로 적용된다.
     for i, q in enumerate(c["queries"], 1):
-        out.append(Source(f"concept_{i}", f"컨셉·{q}", _gn(f"{q} when:7d"), "query", 0.5, 3))
+        out.append(Source(f"concept_{i}", f"컨셉·{q}", _gn(f"{q} when:7d"), "query", 1.2, 5))
     return out
 
 
