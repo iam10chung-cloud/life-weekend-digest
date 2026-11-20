@@ -234,8 +234,7 @@ def draft_publish(args) -> int:
             disk_paths[cid] = "img/" + name
 
     email_disk = render_email.render_email(picked, issue, issue_no, issue_date,
-                                           images=images, file_paths=disk_paths,
-                                           next_week=concept_text if False else _next_week_safe())
+                                           images=images, file_paths=disk_paths)
     email_html = render_email.render_email(picked, issue, issue_no, issue_date, images=images)
     os.makedirs(args.out, exist_ok=True)
     stamp = started.strftime("%Y%m%d_%H%M%S")
