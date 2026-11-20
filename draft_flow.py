@@ -197,10 +197,9 @@ def draft_publish(args) -> int:
         _art = picked[_pidx - 1]
         _anchor = (getattr(_art, "korean_title", "")
                    or getattr(_art, "title_key", "") or getattr(_art, "title", ""))
-    issue = compose_mod.compose(picked, prefer=args.provider, allow_llm=not args.no_llm,
-                                voice=args.voice, anchor_title=_anchor,
-                                concept_text=concept_text)
-
+    issue = compose_mod.compose(picked, prefer=args.provider,
+                                allow_llm=not args.no_llm, voice=args.voice,
+                                anchor_title=_anchor)
     # 직접 지정한 표지 문구가 최우선 (life_digest 와 동일 규칙)
     ov = override_mod.load(args.cover)
     if ov.used and ov.cover_line:
