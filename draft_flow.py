@@ -172,7 +172,8 @@ def draft_publish(args) -> int:
                 _say(quiet, f"  제목 수정  {line}")
             break
 
-    issue_no = args.issue_no or history_mod.next_issue_no(history_mod.History(args.state_dir))
+    from life_digest import next_issue_no  # life_digest.py 에 정의된 호 번호 산출 함수
+    issue_no = args.issue_no or next_issue_no(history_mod.History(args.state_dir))
 
     # ── images ──
     images = None
