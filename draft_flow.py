@@ -125,11 +125,11 @@ def load_draft(path: str = "draft/issue.json"):
     return arts, data.get("concept", "")
 
 
-def apply_title_overrides(articles: list, path: str = "draft/titles.txt") -> list[str]:
-    """titles.txt 의 `NN|새 제목` 을 반영한다. 적용된 개수를 돌려준다."""
+def apply_title_overrides(articles: list, path: str = "draft/titles.txt") -> dict[int, str]:
+    """titles.txt 의 `NN|새 제목` 을 반영한다. {기사번호: 새 제목} 을 돌려준다."""
     if not os.path.exists(path):
-        return []
-    applied = []
+        return {}
+    applied = {}
     pat = re.compile(r"^\s*(\d{1,2})\s*\|\s*(\S.*?)\s*$")
     for ln in open(path, encoding="utf-8"):
         if ln.strip().startswith("#") or "|" not in ln:
@@ -145,7 +145,7 @@ def apply_title_overrides(articles: list, path: str = "draft/titles.txt") -> lis
                 a.korean_title = ""      # compose 가 새 제목으로 다시 짓게
                 a.title_variants = {}
                 a.digest_note = ""
-                applied.append(f"{idx:02d} → {new_title}")
+                applied[idx] = new_title
     return applied
 
 
@@ -166,10 +166,12 @@ def draft_publish(args) -> int:
 
     picked, concept_text = load_draft()
     _say(quiet, f"초안 로드  {len(picked)}편  (저장: {issue_date})")
+    edited: dict[int, str] = {}
     for path in (args.titles, "draft/titles.txt"):
         if os.path.exists(path):
-            for line in apply_title_overrides(picked, path):
-                _say(quiet, f"  제목 수정  {line}")
+            edited = apply_title_overrides(picked, path)
+            for i in sorted(edited):
+                _say(quiet, f"  제목 수정  {i:02d} → {edited[i]}")
             break
 
     from life_digest import next_issue_no  # life_digest.py 에 정의된 호 번호 산출 함수
@@ -206,6 +208,12 @@ def draft_publish(args) -> int:
         issue.cover_line, issue.cover_source = ov.cover_line, "manual"
         if ov.standfirst:
             issue.standfirst = ov.standfirst
+    # 에디터가 다듬은 제목은 모든 표면(이메일·웹·md)에서 그대로 나간다 — 변형 재생성·예산 잘림 없음
+    for i, t in edited.items():
+        if 1 <= i <= len(picked):
+            issue.titles_web[i - 1] = t
+            issue.titles_email[i - 1] = t
+            issue.titles_md[i - 1] = t
     _say(quiet, f"카피  {issue.engine}  \"{issue.cover_line}\"")
 
     if images is not None:
