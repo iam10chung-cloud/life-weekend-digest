@@ -712,9 +712,19 @@ jobs:
 
                   )
 
-                  toc_html = f'<div class="life-mini-toc">{rows}</div>'
+                  toc_html = f'<div class="life-mini-toc"><div class="life-mini-head">IN THIS ISSUE</div>{rows}</div>'
 
               stand_p = f'<p class="life-spot-deck">{html.escape(cur["stand"])}</p>' if cur["stand"] else ""
+
+              spot_title_html = (
+
+                  ""
+
+                  if cur["cover"]
+
+                  else f'<h2 class="life-spot-title{br_cls}"><a href="{html.escape(cur["href"], True)}">{cur["title_html"]}</a></h2>'
+
+              )
 
               featured_html = f"""
 
@@ -730,7 +740,7 @@ jobs:
 
                   <div class="life-spot-date">{html.escape(cur['date'])} 발행</div>
 
-                  <h2 class="life-spot-title{br_cls}"><a href="{html.escape(cur['href'], True)}">{cur['title_html']}</a></h2>
+                  {spot_title_html}
 
                   {stand_p}
 
@@ -926,11 +936,13 @@ jobs:
 
             .life-spot-title a:hover {{ color: var(--accent); }}
 
-            .life-spot-deck {{ margin: 0; font-size: 14px; line-height: 1.76; color: var(--body); word-break: keep-all; }}
+            .life-spot-deck {{ margin: 18px 0 0; font-size: 16px; line-height: 1.82; letter-spacing: -0.014em; color: var(--ink); word-break: keep-all; }}
 
-            .life-mini-toc {{ border-top: 1px solid var(--rule); padding-top: 12px; display: flex; flex-direction: column; gap: 7px; }}
+            .life-mini-toc {{ border-top: 1px solid var(--rule); padding-top: 14px; display: flex; flex-direction: column; gap: 9px; }}
 
-            .life-mini-row {{ display: flex; gap: 10px; font-family: var(--sans); font-size: 12.5px; line-height: 1.48; color: var(--body); word-break: keep-all; }}
+            .life-mini-head {{ font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }}
+
+            .life-mini-row {{ display: flex; gap: 10px; font-family: var(--sans); font-size: 13px; line-height: 1.5; color: var(--body); word-break: keep-all; }}
 
             .life-mini-row span:first-child {{ font-family: var(--mono); font-size: 10.5px; color: var(--accent); flex-shrink: 0; padding-top: 2px; }}
 
