@@ -1,503 +1,1106 @@
 name: LIFE & Weekend Digest
 
+
+
 # 2단계 발행 — 목요일 20:00 KST(11:00 UTC) 스케줄은 '초안'만 만들고
+
 # 발송하지 않는다. 초안이 커밋되면 draft/titles.txt 에서 제목 수정·줄 삭제를 하고,
+
 # cover.txt 에서 표지 문구(`|` 줄바꿈)·사진(`photo:`)·커버스토리(`lead: NN`)를 정한 뒤
+
 # Actions → Run workflow → stage: publish 로 발송한다.
+
+# (stage: pages 를 실행하면 메일 발송 없이 기존 docs/issues/ 기준으로 가판대만 재생성한다.)
+
 #
+
 # 발행이 성공하면 웹 매거진 HTML(*_reader.html, 없으면 *_email.html)을
-# docs/issues/ 로 복사하고 최근 2호만 남긴 뒤 가판대(docs/index.html)를 갱신한다.
+
+# docs/issues/ 로 복사하고 같은 호수 중복을 제거한 뒤 최근 2호만 남겨 가판대(docs/index.html)를 갱신한다.
+
 # https://iam10chung-cloud.github.io/life-weekend-digest/
+
 on:
+
   schedule:
+
     - cron: "0 11 * * 4"
+
   workflow_dispatch:
+
     inputs:
+
       stage:
-        description: "draft=초안 저장 / publish=초안 발행(발송)"
+
+        description: "draft=초안 저장 / publish=초안 발행(발송) / pages=발송 없이 가판대만 갱신"
+
         type: choice
-        options: ["draft", "publish"]
+
+        options: ["draft", "publish", "pages"]
+
         default: "draft"
+
       dry_run:
+
         description: "publish 단계에서 발송·이력 없이 렌더만"
+
         type: boolean
+
         default: false
+
       explain:
+
         description: "탈락 사유 출력"
+
         type: boolean
+
         default: true
+
       voice:
+
         description: "제목 음성 (초안 단계)"
+
         type: choice
+
         options: ["", "sensory", "quiet", "poetic"]
+
         default: ""
+
       limit:
+
         description: "초안 기사 수 (기본 8)"
+
         type: string
+
         default: "8"
 
+
+
 concurrency:
+
   group: life-weekend-digest
+
   cancel-in-progress: false
 
+
+
 jobs:
+
   digest:
+
     name: "LIFE & 주말호 만들기"
+
     runs-on: ubuntu-latest
+
     timeout-minutes: 20
+
     permissions:
+
       contents: write
+
     steps:
+
       - name: 저장소 가져오기
+
         uses: actions/checkout@v4
 
+
+
       - name: Python 준비
+
         uses: actions/setup-python@v5
+
         with:
+
           python-version: "3.11"
+
           cache: pip
+
           cache-dependency-path: requirements.txt
 
+
+
       - name: 의존성 설치
+
+        if: inputs.stage != 'pages'
+
         run: pip install -r requirements.txt
 
+
+
       - name: 초안 만들기 또는 발행
+
+        if: inputs.stage != 'pages'
+
         env:
+
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+
           MAIL_ID: ${{ secrets.MAIL_ID }}
+
           MAIL_PASS: ${{ secrets.MAIL_PASS }}
+
           MAIL_TO: ${{ secrets.MAIL_TO }}
+
           STAGE: ${{ inputs.stage }}
+
           DRY_RUN: ${{ inputs.dry_run }}
+
           EXPLAIN: ${{ inputs.explain }}
+
           VOICE: ${{ inputs.voice }}
+
           LIMIT: ${{ inputs.limit }}
+
         run: |
+
           set -euo pipefail
+
           STAGE="${STAGE:-draft}"
+
           if [ "$STAGE" = "publish" ]; then
+
             ARGS="--publish --explain --titles draft/titles.txt --cover cover.txt --out news_output"
+
             if [ "${DRY_RUN:-}" = "true" ]; then
+
               ARGS="$ARGS --dry-run"
+
             else
+
               ARGS="$ARGS --email --commit-history"
+
             fi
+
           else
+
             ARGS="--save --state-dir .state --limit ${LIMIT:-8}"
+
             if [ "${EXPLAIN:-true}" != "false" ]; then
+
               ARGS="$ARGS --explain"
+
             fi
+
             if [ -n "${VOICE:-}" ]; then
+
               ARGS="$ARGS --voice ${VOICE}"
+
             fi
+
           fi
+
           echo "running: python draft_flow.py ${ARGS}"
+
           set +e
+
           python -u draft_flow.py ${ARGS} 2>&1 | tee /tmp/digest.log
+
           STATUS=${PIPESTATUS[0]}
+
           set -e
+
           if [ "$STAGE" = "publish" ]; then
+
             {
+
               echo "### 이번 호 발행 요약"
+
               echo
+
               grep -E "^(초안 로드|  기사 제외|  커버스토리 고정|  제목 수정|  \[주의\]|\[IMG\]|카피|렌더 완료|발송|\(dry-run)" /tmp/digest.log || echo "_로그를 확인하세요._"
+
             } >> "$GITHUB_STEP_SUMMARY"
+
           else
+
             {
+
               echo "### 이번 호 초안"
+
               echo
+
               grep -E "^  [0-9]{2}  " /tmp/digest.log || echo "_초안이 만들어지지 않았습니다. 위 로그를 확인하세요._"
+
             } >> "$GITHUB_STEP_SUMMARY"
+
           fi
+
           exit ${STATUS}
 
+
+
       - name: 기록 커밋 (초안 또는 발송 이력)
-        if: success()
+
+        if: success() && inputs.stage != 'pages'
+
         env:
+
           STAGE: ${{ inputs.stage }}
+
         run: |
+
           set -euo pipefail
+
           STAGE="${STAGE:-draft}"
+
           git config user.name  "life-digest-bot"
+
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           if [ "$STAGE" = "publish" ]; then
+
             if [ ! -f .state/seen.json ]; then
+
               echo "no history file produced"; exit 0
+
             fi
+
             git add .state/seen.json
+
             MSG="chore(state): record issue for $(date -u +%Y-%m-%d)"
+
           else
+
             if [ ! -f draft/issue.json ]; then
+
               echo "no draft produced"; exit 0
+
             fi
+
             git add draft/
+
             MSG="chore(draft): stage issue draft for $(date -u +%Y-%m-%d)"
+
           fi
+
           if git diff --cached --quiet; then
+
             echo "nothing changed"; exit 0
+
           fi
+
           git commit -m "$MSG [skip ci]"
+
           for attempt in 1 2 3; do
+
             if git push; then
+
               echo "pushed"
+
               exit 0
+
             fi
+
             echo "push failed (attempt $attempt) — rebasing"
+
             git pull --rebase --autostash || true
+
           done
+
           echo "::warning::could not push after 3 attempts"
+
           exit 0
+
+
 
       - name: 공개 아카이브 갱신 (GitHub Pages)
+
         if: success()
+
         env:
+
           STAGE: ${{ inputs.stage }}
+
           DRY_RUN: ${{ inputs.dry_run }}
+
         run: |
+
           set -euo pipefail
+
           STAGE="${STAGE:-draft}"
-          if [ "$STAGE" != "publish" ] || [ "${DRY_RUN:-}" = "true" ]; then
-            echo "publish 실행이 아니므로 pages 갱신 생략"; exit 0
-          fi
-          SRC=$(ls -t news_output/*_reader.html 2>/dev/null | head -1 || true)
-          if [ -n "$SRC" ]; then
-            STAMP=$(basename "$SRC" _reader.html)
-          else
-            SRC=$(ls -t news_output/*_email.html 2>/dev/null | head -1 || true)
-            if [ -z "$SRC" ]; then
-              echo "발행 HTML이 없어 pages 갱신 생략"; exit 0
+
+          if [ "$STAGE" = "pages" ]; then
+
+            echo "메일 발송 없이 기존 docs/issues 기준으로 가판대만 재생성합니다."
+
+            mkdir -p docs/issues
+
+          elif [ "$STAGE" = "publish" ] && [ "${DRY_RUN:-}" != "true" ]; then
+
+            SRC=$(ls -t news_output/*_reader.html 2>/dev/null | head -1 || true)
+
+            if [ -n "$SRC" ]; then
+
+              STAMP=$(basename "$SRC" _reader.html)
+
+            else
+
+              SRC=$(ls -t news_output/*_email.html 2>/dev/null | head -1 || true)
+
+              if [ -z "$SRC" ]; then
+
+                echo "발행 HTML이 없어 pages 갱신 생략"; exit 0
+
+              fi
+
+              STAMP=$(basename "$SRC" _email.html)
+
             fi
-            STAMP=$(basename "$SRC" _email.html)
+
+            mkdir -p docs/issues
+
+            STAMP=${STAMP#issue_}
+
+            cp "$SRC" "docs/issues/${STAMP}.html"
+
+            if [ -d news_output/img ]; then
+
+              mkdir -p docs/issues/img
+
+              cp -r news_output/img/. docs/issues/img/
+
+            fi
+
+          else
+
+            echo "publish/pages 실행이 아니므로 pages 갱신 생략"; exit 0
+
           fi
-          mkdir -p docs/issues
-          STAMP=${STAMP#issue_}
-          cp "$SRC" "docs/issues/${STAMP}.html"
-          if [ -d news_output/img ]; then
-            mkdir -p docs/issues/img
-            cp -r news_output/img/. docs/issues/img/
-          fi
+
           if ls assets/fonts/*.woff2 >/dev/null 2>&1; then
+
             mkdir -p docs/fonts
+
             cp assets/fonts/*.woff2 docs/fonts/
+
           fi
+
           python3 - <<'PY'
+
           import glob, html, os, re, textwrap
 
+
+
           MAG = "LIFE &"
+
           SUBTITLE = "Weekend Papers"
+
           TAG = "매주 금요일, 주말을 위한 여덟 편"
+
           KEEP = 2
 
+
+
           def sort_key(stem: str):
+
               m = re.match(r"^(\d{8})(?:_(\d{6}))?", stem)
+
               if m:
+
                   return (m.group(1), m.group(2) or "000000", stem)
+
               return ("00000000", "000000", stem)
 
+
+
           def strip_tags(raw: str) -> str:
+
               return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", raw or ""))).strip()
 
+
+
           def read_meta(doc: str, name: str) -> str:
+
               m = re.search(
+
                   rf'<meta\s+name=["\']{re.escape(name)}["\']\s+content=["\']([^"\']*)["\']',
+
                   doc,
+
                   re.I,
+
               )
+
               return html.unescape(m.group(1)).strip() if m else ""
 
+
+
+          def extract_title_html(doc: str, raw_meta_title: str, fallback: str) -> tuple[str, bool]:
+
+              m = re.search(
+
+                  r'<h1[^>]*class=["\'][^"\']*life-hero-title[^"\']*["\'][^>]*>(.*?)</h1>',
+
+                  doc,
+
+                  re.I | re.S,
+
+              )
+
+              if m:
+
+                  parts = [strip_tags(p) for p in re.split(r"<br\s*/?>", m.group(1), flags=re.I)]
+
+                  parts = [p for p in parts if p]
+
+                  if parts:
+
+                      return "<br>".join(html.escape(p) for p in parts), len(parts) > 1
+
+              if raw_meta_title and "|" in raw_meta_title:
+
+                  parts = [p.strip() for p in raw_meta_title.split("|") if p.strip()]
+
+                  if parts:
+
+                      return "<br>".join(html.escape(p) for p in parts), len(parts) > 1
+
+              return html.escape(fallback), False
+
+
+
+          def issue_key(it: dict) -> str:
+
+              m = re.search(r"(\d+)", it["no"] or "")
+
+              if m:
+
+                  return f"no:{int(m.group(1))}"
+
+              return f"date:{it['date'] or it['stem']}"
+
+
+
           def parse_issue(path: str) -> dict:
+
               stem = os.path.basename(path)[:-5]
+
               doc = open(path, encoding="utf-8", errors="ignore").read()
+
               date_str = read_meta(doc, "mag-date")
+
               if not date_str:
+
                   m = re.match(r"^(\d{4})(\d{2})(\d{2})", stem)
+
                   date_str = f"{m.group(1)}. {m.group(2)}. {m.group(3)}" if m else stem
+
               no = read_meta(doc, "mag-no")
+
               if not no:
+
                   m = re.search(r"\bNo\.?\s*(\d{1,3})\b", doc, re.I)
+
                   no = f"No. {int(m.group(1)):02d}" if m else "ISSUE"
-              title = read_meta(doc, "mag-title")
+
+              raw_title = read_meta(doc, "mag-title")
+
+              title = raw_title
+
               stand = read_meta(doc, "mag-standfirst")
+
               if not stand:
+
                   m = re.search(r"이번\s*호\s*(?:&middot;|·)\s*([^<]+)", doc)
+
                   if m:
+
                       stand = strip_tags(m.group(1))
+
               if not title:
+
                   m = re.search(r"display\s*:\s*none[^>]*>(.*?)</div>", doc, re.I | re.S)
+
                   if m:
+
                       pre = strip_tags(m.group(1))
+
                       title = pre.split(" — ", 1)[0].split(" - ", 1)[0].strip()
+
               if not title:
+
                   title = stand[:48] if stand else f"{MAG} {no}"
+
               title = re.sub(r"\s*\|\s*", " ", title).strip()
+
+              title_html, manual_br = extract_title_html(doc, raw_title, title)
+
               cover = read_meta(doc, "mag-cover")
+
               if not cover:
+
                   m = re.search(r'src=["\'](img/cover[^"\']+)["\']', doc, re.I)
+
                   cover = m.group(1) if m else ""
+
               is_clean = read_meta(doc, "mag-clean") == "1" or ("cover-clean-" in cover)
+
               toc_raw = read_meta(doc, "mag-toc")
+
               toc = [t.strip() for t in toc_raw.split("||") if t.strip()][:4]
+
               return {
+
+                  "path": path,
+
                   "stem": stem,
+
                   "href": f"issues/{stem}.html",
+
                   "no": no,
+
                   "date": date_str,
+
                   "title": title,
+
+                  "title_html": title_html,
+
+                  "manual_br": manual_br,
+
                   "stand": stand,
+
                   "cover": f"issues/{cover}" if cover and not cover.startswith(("issues/", "http", "/")) else cover,
+
                   "clean": is_clean,
+
                   "toc": toc,
+
                   "raw": doc,
+
               }
 
-          files = glob.glob("docs/issues/*.html")
-          files.sort(key=lambda p: sort_key(os.path.basename(p)[:-5]), reverse=True)
-          kept_files = files[:KEEP]
-          for old in files[KEEP:]:
-              os.remove(old)
-              print(f"pruned old issue: {old}")
 
-          issues = [parse_issue(p) for p in kept_files]
+
+          files = glob.glob("docs/issues/*.html")
+
+          files.sort(key=lambda p: sort_key(os.path.basename(p)[:-5]), reverse=True)
+
+
+
+          # Deduplicate same issue number (keep newest republish), then keep recent KEEP issues.
+
+          issues = []
+
+          seen_keys = set()
+
+          for fp in files:
+
+              it = parse_issue(fp)
+
+              key = issue_key(it)
+
+              if key in seen_keys:
+
+                  os.remove(fp)
+
+                  print(f"pruned duplicate issue ({it['no']}): {fp}")
+
+                  continue
+
+              if len(issues) >= KEEP:
+
+                  os.remove(fp)
+
+                  print(f"pruned old issue: {fp}")
+
+                  continue
+
+              seen_keys.add(key)
+
+              issues.append(it)
+
+
 
           img_dir = "docs/issues/img"
+
           if os.path.isdir(img_dir):
+
               used = set()
+
               for it in issues:
+
                   for ref in re.findall(r'img/([^"\'\s)?#]+)', it["raw"]):
+
                       used.add(ref)
+
               for fn in os.listdir(img_dir):
+
                   fp = os.path.join(img_dir, fn)
+
                   if os.path.isfile(fp) and fn not in used:
+
                       os.remove(fp)
+
                       print(f"pruned orphan image: {fp}")
 
+
+
           featured_html = ""
+
           if issues:
+
               cur = issues[0]
+
+              br_cls = " manual-br" if cur["manual_br"] else ""
+
               if cur["cover"] and cur["clean"]:
+
                   cover_card = f"""
+
               <a class="life-cover-card" href="{html.escape(cur['href'], True)}" aria-label="{html.escape(MAG + ' ' + cur['no'], True)} 펼치기">
+
                 <img src="{html.escape(cur['cover'], True)}" alt="{html.escape(cur['title'], True)}" loading="eager">
+
                 <div class="cover-scrim-life" aria-hidden="true"></div>
+
                 <div class="life-cover-overlay">
+
                   <div class="life-cover-top">
+
                     <div class="life-cover-logo">LIFE <span class="amp">&amp;</span></div>
+
                     <div class="life-cover-stamp">{html.escape(cur['no'])}</div>
+
                   </div>
+
                   <div class="life-cover-bottom">
-                    <h2>{html.escape(cur['title'])}</h2>
+
+                    <h2 class="{br_cls.strip()}">{cur['title_html']}</h2>
+
                     <p class="life-cover-sub">{html.escape(cur['date'])} &middot; SEOUL</p>
+
                   </div>
+
                 </div>
+
               </a>"""
+
               elif cur["cover"]:
+
                   cover_card = f"""
+
               <a class="life-cover-card" href="{html.escape(cur['href'], True)}">
+
                 <img src="{html.escape(cur['cover'], True)}" alt="{html.escape(cur['title'], True)}" loading="eager">
+
               </a>"""
+
               else:
+
                   cover_card = f"""
+
               <a class="life-cover-card life-cover-empty" href="{html.escape(cur['href'], True)}">
+
                 <span>{html.escape(cur['no'])}</span>
+
               </a>"""
+
+
 
               toc_html = ""
+
               if cur["toc"]:
+
                   rows = "".join(
+
                       f'<div class="life-mini-row"><span>{i:02d}</span><span>{html.escape(t)}</span></div>'
+
                       for i, t in enumerate(cur["toc"], 1)
+
                   )
+
                   toc_html = f'<div class="life-mini-toc">{rows}</div>'
+
               stand_p = f'<p class="life-spot-deck">{html.escape(cur["stand"])}</p>' if cur["stand"] else ""
+
               featured_html = f"""
+
             <section class="life-spotlight" aria-label="최신호">
+
               {cover_card}
+
               <div class="life-spot-info">
+
                 <div>
+
                   <div class="eyebrow-life">LATEST ISSUE &middot; {html.escape(cur['no'])}</div>
+
                   <div class="life-spot-date">{html.escape(cur['date'])} 발행</div>
-                  <h2 class="life-spot-title"><a href="{html.escape(cur['href'], True)}">{html.escape(cur['title'])}</a></h2>
+
+                  <h2 class="life-spot-title{br_cls}"><a href="{html.escape(cur['href'], True)}">{cur['title_html']}</a></h2>
+
                   {stand_p}
+
                 </div>
+
                 {toc_html}
+
                 <div><a class="life-cta" href="{html.escape(cur['href'], True)}">{html.escape(cur['no'])} 펼치기 &rarr;</a></div>
+
               </div>
+
             </section>"""
 
+
+
           back_html = ""
+
           if len(issues) > 1:
+
               cards = []
+
               for prev in issues[1:]:
+
                   thumb = (
+
                       f'<img src="{html.escape(prev["cover"], True)}" alt="{html.escape(prev["title"], True)}" loading="lazy">'
+
                       if prev["cover"]
+
                       else '<div class="prev-empty"></div>'
+
                   )
+
                   sp = f'<p>{html.escape(prev["stand"])}</p>' if prev["stand"] else ""
+
                   cards.append(f"""
+
             <a class="life-prev-card" href="{html.escape(prev['href'], True)}">
-              <div class="life-prev-thumb">
-                {thumb}
-                <span class="badge">{html.escape(prev['no'])}</span>
-              </div>
+
+              <div class="life-prev-thumb">{thumb}</div>
+
               <div class="life-prev-body">
-                <div class="eyebrow-life">{html.escape(prev['date'])}</div>
+
+                <div class="eyebrow-life">{html.escape(prev['no'])} &middot; {html.escape(prev['date'])}</div>
+
                 <h3>{html.escape(prev['title'])}</h3>
+
                 {sp}
+
               </div>
+
               <div class="life-prev-go">읽기 &rarr;</div>
+
             </a>""")
+
               back_html = f"""
+
             <div class="life-shelf-head">
+
               <span>PREVIOUS ISSUE</span>
+
               <span>최근 {KEEP}주 공개</span>
+
             </div>
+
             {''.join(cards)}"""
 
+
+
           empty_html = '<p class="empty-msg">발행된 호가 아직 없습니다.</p>' if not issues else ""
+
           page = f"""<!doctype html>
+
           <html lang="ko">
+
           <head>
+
           <meta charset="utf-8">
+
           <meta name="viewport" content="width=device-width,initial-scale=1">
+
           <title>{html.escape(MAG)} &mdash; {html.escape(SUBTITLE)}</title>
+
           <meta name="description" content="{html.escape(TAG)}">
+
           <link rel="preconnect" href="https://fonts.googleapis.com">
+
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
           <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+
           <style>
+
             @font-face {{
+
               font-family: 'NanumMyeongjoLocal';
+
               src: url('fonts/NanumMyeongjo-Regular.woff2') format('woff2');
+
               font-weight: 400; font-display: swap;
+
             }}
+
             @font-face {{
+
               font-family: 'NanumMyeongjoLocal';
+
               src: url('fonts/NanumMyeongjo-Bold.woff2') format('woff2');
+
               font-weight: 700; font-display: swap;
+
             }}
+
             :root {{
+
               --desk: #EAE4D8; --paper: #F7F4EE; --surface: #EFEAE0; --ink: #171614;
+
               --body: #3A352F; --muted: #766F64; --rule: #D8D1C4; --accent: #9E4A34;
+
               --display: 'Cormorant Garamond', 'Noto Serif KR', 'NanumMyeongjoLocal', Georgia, serif;
+
               --serif: 'Noto Serif KR', 'NanumMyeongjoLocal', Georgia, serif;
+
               --sans: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+
               --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', monospace;
+
             }}
+
             *, *::before, *::after {{ box-sizing: border-box; }}
+
             body {{ margin: 0; padding: 28px 18px 56px; background: var(--desk); color: var(--ink); font-family: var(--serif); -webkit-font-smoothing: antialiased; }}
+
             a {{ color: inherit; text-decoration: none; }}
+
+            a:focus:not(:focus-visible) {{ outline: none; }}
+
             .sheet {{ max-width: 960px; margin: 0 auto; background: var(--paper); border: 1px solid #DDD5C7; box-shadow: 0 18px 48px rgba(23, 22, 20, 0.08); }}
+
             .life-in {{ padding: 28px 48px 48px; }}
+
             .life-folio {{ display: flex; justify-content: space-between; padding: 10px 0 12px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }}
+
             .life-folio .strong {{ color: var(--ink); font-weight: 500; }}
+
             .life-mast-block {{ padding: 24px 0 20px; border-bottom: 1px solid var(--ink); display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }}
+
             .life-wordmark {{ font-family: var(--display); font-weight: 700; font-size: clamp(54px, 8.2vw, 90px); line-height: 0.86; letter-spacing: -0.02em; margin: 0; }}
+
             .life-wordmark .amp {{ font-style: italic; font-weight: 600; color: var(--accent); }}
+
             .life-tagline {{ text-align: right; font-family: var(--serif); font-size: 13.5px; color: var(--body); line-height: 1.65; }}
+
             .life-tagline span {{ display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }}
-            .life-spotlight {{ display: grid; grid-template-columns: 1.24fr 1fr; gap: 36px; padding: 32px 0 38px; border-bottom: 1px solid var(--rule); align-items: stretch; }}
-            .life-cover-card {{ position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #1B1917; display: block; }}
-            .life-cover-card img {{ width: 100%; height: 100%; object-fit: cover; object-position: 60% 54%; display: block; transition: transform 0.55s cubic-bezier(.22,1,.36,1); }}
+
+            .life-spotlight {{ display: grid; grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr); gap: 36px; padding: 32px 0 38px; border-bottom: 1px solid var(--rule); align-items: stretch; }}
+
+            .life-cover-card {{ position: relative; width: 100%; min-width: 0; height: 100%; min-height: 360px; overflow: hidden; background: #1B1917; display: block; }}
+
+            .life-cover-card img {{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 54%; display: block; transition: transform 0.55s cubic-bezier(.22,1,.36,1); }}
+
             .life-cover-card:hover img {{ transform: scale(1.03); }}
+
             .life-cover-empty {{ display: grid; place-items: center; background: var(--surface); font-family: var(--display); font-size: 2rem; color: var(--accent); }}
+
             .cover-scrim-life {{ position: absolute; inset: 0; background: radial-gradient(ellipse 75% 58% at 22% 90%, rgba(12,11,9,0.72) 0%, rgba(12,11,9,0) 72%), linear-gradient(180deg, rgba(14,13,11,0.64) 0%, rgba(14,13,11,0.12) 34%, rgba(14,13,11,0.10) 48%, rgba(12,11,9,0.92) 100%); }}
+
             .life-cover-overlay {{ position: absolute; inset: 0; padding: 24px 26px; display: flex; flex-direction: column; justify-content: space-between; color: #FAF7F1; }}
+
             .life-cover-top {{ display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }}
+
             .life-cover-logo {{ font-family: var(--display); font-weight: 700; font-size: clamp(32px, 4.4vw, 50px); line-height: 0.88; letter-spacing: -0.01em; }}
+
             .life-cover-logo .amp {{ font-style: italic; font-weight: 600; color: #E7CEAE; }}
-            .life-cover-stamp {{ font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; padding: 4px 8px; border: 1px solid rgba(250,247,241,0.45); color: rgba(250,247,241,0.92); }}
-            .life-cover-bottom h2 {{ margin: 0; font-size: clamp(19px, 2.2vw, 24px); font-weight: 600; line-height: 1.36; letter-spacing: -0.024em; word-break: keep-all; max-width: 16em; text-wrap: balance; text-shadow: 0 2px 14px rgba(0,0,0,0.52); }}
+
+            .life-cover-stamp {{ font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; padding: 4px 8px; border: 1px solid rgba(250,247,241,0.45); color: rgba(250,247,241,0.92); white-space: nowrap; }}
+
+            .life-cover-bottom h2 {{ margin: 0; font-size: clamp(17px, 2vw, 22px); font-weight: 600; line-height: 1.38; letter-spacing: -0.024em; word-break: keep-all; max-width: 16em; text-wrap: balance; text-shadow: 0 2px 14px rgba(0,0,0,0.52); }}
+
+            .life-cover-bottom h2.manual-br {{ max-width: none; text-wrap: wrap; }}
+
             .life-cover-sub {{ margin: 9px 0 0; font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; color: rgba(250,247,241,0.74); }}
-            .life-spot-info {{ display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }}
+
+            .life-spot-info {{ min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }}
+
             .eyebrow-life {{ font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }}
+
             .life-spot-date {{ font-family: var(--sans); font-size: 12px; color: var(--muted); margin-top: 4px; }}
-            .life-spot-title {{ margin: 12px 0 10px; font-size: 23px; font-weight: 600; line-height: 1.38; letter-spacing: -0.024em; word-break: keep-all; }}
+
+            .life-spot-title {{ margin: 12px 0 10px; font-size: clamp(19px, 2vw, 21.5px); font-weight: 600; line-height: 1.4; letter-spacing: -0.024em; word-break: keep-all; }}
+
+            .life-spot-title.manual-br {{ text-wrap: wrap; }}
+
             .life-spot-title a:hover {{ color: var(--accent); }}
+
             .life-spot-deck {{ margin: 0; font-size: 14px; line-height: 1.76; color: var(--body); word-break: keep-all; }}
+
             .life-mini-toc {{ border-top: 1px solid var(--rule); padding-top: 12px; display: flex; flex-direction: column; gap: 7px; }}
+
             .life-mini-row {{ display: flex; gap: 10px; font-family: var(--sans); font-size: 12.5px; line-height: 1.48; color: var(--body); word-break: keep-all; }}
+
             .life-mini-row span:first-child {{ font-family: var(--mono); font-size: 10.5px; color: var(--accent); flex-shrink: 0; padding-top: 2px; }}
+
+            .life-mini-row span:last-child {{ min-width: 0; }}
+
             .life-cta {{ display: inline-block; background: var(--ink); color: var(--paper); font-family: var(--sans); font-size: 12.5px; font-weight: 500; padding: 11px 22px; transition: background 0.16s ease; }}
+
             .life-cta:hover {{ background: var(--accent); }}
+
             .life-shelf-head {{ display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; color: var(--muted); padding: 28px 0 12px; }}
-            .life-prev-card {{ display: grid; grid-template-columns: 200px 1fr auto; gap: 22px; padding: 18px 20px; background: var(--surface); border: 1px solid transparent; align-items: center; transition: border-color 0.16s ease; }}
+
+            .life-prev-card {{ display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr) auto; gap: 22px; padding: 18px 20px; background: var(--surface); border: 1px solid transparent; align-items: center; transition: border-color 0.16s ease; }}
+
             .life-prev-card:hover {{ border-color: var(--accent); }}
-            .life-prev-thumb {{ position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #1B1917; }}
-            .life-prev-thumb img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
-            .life-prev-thumb .badge {{ position: absolute; top: 8px; left: 8px; background: rgba(23,22,20,0.82); color: #FAF7F1; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.14em; padding: 3px 6px; }}
+
+            .life-prev-thumb {{ position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; background: #1B1917; }}
+
+            .life-prev-thumb img {{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }}
+
             .prev-empty {{ width: 100%; height: 100%; background: var(--rule); }}
+
+            .life-prev-body {{ min-width: 0; }}
+
             .life-prev-body h3 {{ margin: 6px 0 6px; font-size: 17.5px; font-weight: 600; line-height: 1.4; word-break: keep-all; }}
+
             .life-prev-body p {{ margin: 0; font-size: 13px; line-height: 1.68; color: var(--body); word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
+
             .life-prev-go {{ font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--accent); white-space: nowrap; }}
+
             .empty-msg {{ text-align: center; padding: 60px 0; color: var(--muted); }}
+
             .life-colophon {{ margin-top: 40px; padding-top: 18px; border-top: 2px solid var(--ink); display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; font-family: var(--sans); font-size: 11.5px; line-height: 1.75; color: var(--muted); }}
+
             .life-colophon strong {{ font-family: var(--display); font-size: 16px; color: var(--ink); }}
+
             @media (max-width: 760px) {{
+
               body {{ padding: 0; background: var(--paper); }}
+
               .sheet {{ border: 0; box-shadow: none; }}
+
               .life-in {{ padding: 18px 18px 38px; }}
+
               .life-tagline {{ text-align: left; }}
+
               .life-spotlight {{ grid-template-columns: 1fr; gap: 22px; padding: 24px 0 30px; }}
+
+              .life-cover-card {{ height: auto; min-height: 260px; aspect-ratio: 4 / 3; }}
+
+              .life-cover-overlay {{ padding: 20px; }}
+
               .life-prev-card {{ grid-template-columns: 1fr; gap: 14px; }}
+
             }}
+
           </style>
+
           </head>
+
           <body>
+
             <article class="sheet">
+
               <div class="life-in">
+
                 <div class="life-folio">
+
                   <span class="strong">WEEKEND PAPERS &middot; SEOUL</span>
+
                   <span>EVERY FRIDAY</span>
+
                 </div>
+
                 <header class="life-mast-block">
+
                   <h1 class="life-wordmark">LIFE <span class="amp">&amp;</span></h1>
+
                   <div class="life-tagline">
+
                     <span>DIGITAL EDITION &middot; RECENT {KEEP} ISSUES</span>
+
                     {html.escape(TAG)}
+
                   </div>
+
                 </header>
+
                 {featured_html}
+
                 {back_html}
+
                 {empty_html}
+
                 <footer class="life-colophon">
+
                   <div>
+
                     <strong>LIFE &amp;</strong> &mdash; {html.escape(SUBTITLE)}<br>
+
                     매주 금요일에 만나 볼 수 있습니다. 공개 아카이브는 최근 {KEEP}호만 보관합니다.
+
                   </div>
+
                   <div>WEEKEND DESK &middot; SEOUL</div>
+
                 </footer>
+
               </div>
+
             </article>
+
           </body>
+
           </html>"""
+
           open("docs/index.html", "w", encoding="utf-8").write(textwrap.dedent(page).lstrip())
+
           print(f"rebuilt docs/index.html with {len(issues)} issue(s)")
+
           PY
+
           git config user.name  "life-digest-bot"
+
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add -A docs
+
           if git diff --cached --quiet; then
+
             echo "pages 변경 없음"; exit 0
+
           fi
+
           git commit -m "chore(pages): publish issue archive [skip ci]"
+
           for attempt in 1 2 3; do
+
             if git push; then
+
               echo "pages pushed"
+
               exit 0
+
             fi
+
             echo "push failed (attempt $attempt) — rebasing"
+
             git pull --rebase --autostash || true
+
           done
+
           echo "::warning::could not push pages after 3 attempts"
+
           exit 0
 
+
+
       - name: 산출물 보관
-        if: always()
+
+        if: always() && inputs.stage != 'pages'
+
         uses: actions/upload-artifact@v4
+
         with:
+
           name: life-issue-${{ github.run_number }}
+
           path: news_output/
+
           if-no-files-found: warn
+
           retention-days: 30
+
