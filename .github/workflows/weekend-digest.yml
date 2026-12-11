@@ -8,10 +8,6 @@ name: LIFE & Weekend Digest
 # 발행이 성공하면 웹 매거진 HTML(*_reader.html, 없으면 *_email.html)을
 # docs/issues/ 로 복사하고 최근 2호만 남긴 뒤 가판대(docs/index.html)를 갱신한다.
 # https://iam10chung-cloud.github.io/life-weekend-digest/
-#
-# NOTE: scheduled workflows run from the default branch only, and GitHub
-# disables schedules after 60 days of repository inactivity. Every run commits
-# .state/seen.json, which counts as activity, so the job keeps itself alive.
 on:
   schedule:
     - cron: "0 11 * * 4"
@@ -153,8 +149,6 @@ jobs:
           echo "::warning::could not push after 3 attempts"
           exit 0
 
-      # 발행 성공 시에만: 웹 매거진 HTML(*_reader.html 우선)을 docs/issues/에
-      # 보관하고 최근 2호만 유지한 뒤 가판대(docs/index.html)를 다시 그려 배포한다.
       - name: 공개 아카이브 갱신 (GitHub Pages)
         if: success()
         env:
@@ -188,11 +182,11 @@ jobs:
             cp assets/fonts/*.woff2 docs/fonts/
           fi
           python3 - <<'PY'
-          import datetime, glob, html, os, re
+          import glob, html, os, re, textwrap
 
           MAG = "LIFE &"
           SUBTITLE = "Weekend Papers"
-          TAG = "매주 금요일, 주말을 밝히는 라이프스타일 매거진"
+          TAG = "매주 금요일, 주말을 위한 여덟 편"
           KEEP = 2
 
           def sort_key(stem: str):
@@ -241,8 +235,9 @@ jobs:
               if not cover:
                   m = re.search(r'src=["\'](img/cover[^"\']+)["\']', doc, re.I)
                   cover = m.group(1) if m else ""
+              is_clean = read_meta(doc, "mag-clean") == "1" or ("cover-clean-" in cover)
               toc_raw = read_meta(doc, "mag-toc")
-              toc = [t.strip() for t in toc_raw.split("||") if t.strip()][:3]
+              toc = [t.strip() for t in toc_raw.split("||") if t.strip()][:4]
               return {
                   "stem": stem,
                   "href": f"issues/{stem}.html",
@@ -251,6 +246,7 @@ jobs:
                   "title": title,
                   "stand": stand,
                   "cover": f"issues/{cover}" if cover and not cover.startswith(("issues/", "http", "/")) else cover,
+                  "clean": is_clean,
                   "toc": toc,
                   "raw": doc,
               }
@@ -264,7 +260,6 @@ jobs:
 
           issues = [parse_issue(p) for p in kept_files]
 
-          # 보존 중인 호에서 참조하지 않는 이미지 정리
           img_dir = "docs/issues/img"
           if os.path.isdir(img_dir):
               used = set()
@@ -277,72 +272,88 @@ jobs:
                       os.remove(fp)
                       print(f"pruned orphan image: {fp}")
 
-          def render_cover_img(it: dict, eager: bool = False) -> str:
-              if it["cover"]:
-                  load_attr = "eager" if eager else "lazy"
-                  return (
-                      f'<img src="{html.escape(it["cover"], True)}" '
-                      f'alt="{html.escape(it["title"], True)}" loading="{load_attr}">'
-                  )
-              return f'<div class="cover-empty"><span>{html.escape(it["no"])}</span></div>'
-
           featured_html = ""
           if issues:
               cur = issues[0]
+              if cur["cover"] and cur["clean"]:
+                  cover_card = f"""
+              <a class="life-cover-card" href="{html.escape(cur['href'], True)}" aria-label="{html.escape(MAG + ' ' + cur['no'], True)} 펼치기">
+                <img src="{html.escape(cur['cover'], True)}" alt="{html.escape(cur['title'], True)}" loading="eager">
+                <div class="cover-scrim-life" aria-hidden="true"></div>
+                <div class="life-cover-overlay">
+                  <div class="life-cover-top">
+                    <div class="life-cover-logo">LIFE <span class="amp">&amp;</span></div>
+                    <div class="life-cover-stamp">{html.escape(cur['no'])}</div>
+                  </div>
+                  <div class="life-cover-bottom">
+                    <h2>{html.escape(cur['title'])}</h2>
+                    <p class="life-cover-sub">{html.escape(cur['date'])} &middot; SEOUL</p>
+                  </div>
+                </div>
+              </a>"""
+              elif cur["cover"]:
+                  cover_card = f"""
+              <a class="life-cover-card" href="{html.escape(cur['href'], True)}">
+                <img src="{html.escape(cur['cover'], True)}" alt="{html.escape(cur['title'], True)}" loading="eager">
+              </a>"""
+              else:
+                  cover_card = f"""
+              <a class="life-cover-card life-cover-empty" href="{html.escape(cur['href'], True)}">
+                <span>{html.escape(cur['no'])}</span>
+              </a>"""
+
               toc_html = ""
               if cur["toc"]:
-                  lis = "".join(
-                      f'<li><span>{i:02d}</span>{html.escape(t)}</li>'
+                  rows = "".join(
+                      f'<div class="life-mini-row"><span>{i:02d}</span><span>{html.escape(t)}</span></div>'
                       for i, t in enumerate(cur["toc"], 1)
                   )
-                  toc_html = f'<ol class="feat-toc">{lis}</ol>'
-              stand_p = f'<p class="feat-stand">{html.escape(cur["stand"])}</p>' if cur["stand"] else ""
+                  toc_html = f'<div class="life-mini-toc">{rows}</div>'
+              stand_p = f'<p class="life-spot-deck">{html.escape(cur["stand"])}</p>' if cur["stand"] else ""
               featured_html = f"""
-            <article class="featured">
-              <a class="feat-media" href="{html.escape(cur['href'], True)}">
-                {render_cover_img(cur, eager=True)}
-                <span class="feat-badge">LATEST ISSUE</span>
-              </a>
-              <div class="feat-body">
-                <div class="meta-line">
-                  <span class="meta-no">{html.escape(cur['no'])}</span>
-                  <span>&middot;</span>
-                  <span>{html.escape(cur['date'])}</span>
+            <section class="life-spotlight" aria-label="최신호">
+              {cover_card}
+              <div class="life-spot-info">
+                <div>
+                  <div class="eyebrow-life">LATEST ISSUE &middot; {html.escape(cur['no'])}</div>
+                  <div class="life-spot-date">{html.escape(cur['date'])} 발행</div>
+                  <h2 class="life-spot-title"><a href="{html.escape(cur['href'], True)}">{html.escape(cur['title'])}</a></h2>
+                  {stand_p}
                 </div>
-                <h2 class="feat-title"><a href="{html.escape(cur['href'], True)}">{html.escape(cur['title'])}</a></h2>
-                {stand_p}
                 {toc_html}
-                <a class="cta-btn" href="{html.escape(cur['href'], True)}">이번 호 펼치기 &rarr;</a>
+                <div><a class="life-cta" href="{html.escape(cur['href'], True)}">{html.escape(cur['no'])} 펼치기 &rarr;</a></div>
               </div>
-            </article>"""
+            </section>"""
 
           back_html = ""
           if len(issues) > 1:
               cards = []
               for prev in issues[1:]:
-                  sp = f'<p class="back-stand">{html.escape(prev["stand"])}</p>' if prev["stand"] else ""
+                  thumb = (
+                      f'<img src="{html.escape(prev["cover"], True)}" alt="{html.escape(prev["title"], True)}" loading="lazy">'
+                      if prev["cover"]
+                      else '<div class="prev-empty"></div>'
+                  )
+                  sp = f'<p>{html.escape(prev["stand"])}</p>' if prev["stand"] else ""
                   cards.append(f"""
-              <a class="back-card" href="{html.escape(prev['href'], True)}">
-                <div class="back-media">{render_cover_img(prev)}</div>
-                <div class="back-body">
-                  <div class="meta-line">
-                    <span class="meta-no">{html.escape(prev['no'])}</span>
-                    <span>&middot;</span>
-                    <span>{html.escape(prev['date'])}</span>
-                  </div>
-                  <h3 class="back-title">{html.escape(prev['title'])}</h3>
-                  {sp}
-                  <span class="back-link">지난 호 읽기 &rarr;</span>
-                </div>
-              </a>""")
-              back_html = f"""
-            <section class="back-section" aria-label="지난 호">
-              <div class="sec-bar">
-                <span>PREVIOUS ISSUE</span>
-                <span>최근 {KEEP}호 보관</span>
+            <a class="life-prev-card" href="{html.escape(prev['href'], True)}">
+              <div class="life-prev-thumb">
+                {thumb}
+                <span class="badge">{html.escape(prev['no'])}</span>
               </div>
-              {''.join(cards)}
-            </section>"""
+              <div class="life-prev-body">
+                <div class="eyebrow-life">{html.escape(prev['date'])}</div>
+                <h3>{html.escape(prev['title'])}</h3>
+                {sp}
+              </div>
+              <div class="life-prev-go">읽기 &rarr;</div>
+            </a>""")
+              back_html = f"""
+            <div class="life-shelf-head">
+              <span>PREVIOUS ISSUE</span>
+              <span>최근 {KEEP}주 공개</span>
+            </div>
+            {''.join(cards)}"""
 
           empty_html = '<p class="empty-msg">발행된 호가 아직 없습니다.</p>' if not issues else ""
           page = f"""<!doctype html>
@@ -354,7 +365,7 @@ jobs:
           <meta name="description" content="{html.escape(TAG)}">
           <link rel="preconnect" href="https://fonts.googleapis.com">
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-          <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+          <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
           <style>
             @font-face {{
               font-family: 'NanumMyeongjoLocal';
@@ -367,76 +378,100 @@ jobs:
               font-weight: 700; font-display: swap;
             }}
             :root {{
-              --paper: #F7F4EE; --surface: #EFEAE0; --ink: #171614;
+              --desk: #EAE4D8; --paper: #F7F4EE; --surface: #EFEAE0; --ink: #171614;
               --body: #3A352F; --muted: #766F64; --rule: #D8D1C4; --accent: #9E4A34;
               --display: 'Cormorant Garamond', 'Noto Serif KR', 'NanumMyeongjoLocal', Georgia, serif;
               --serif: 'Noto Serif KR', 'NanumMyeongjoLocal', Georgia, serif;
               --sans: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
-              --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+              --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', monospace;
             }}
             *, *::before, *::after {{ box-sizing: border-box; }}
-            body {{ margin: 0; background: var(--paper); color: var(--ink); font-family: var(--serif); -webkit-font-smoothing: antialiased; }}
+            body {{ margin: 0; padding: 28px 18px 56px; background: var(--desk); color: var(--ink); font-family: var(--serif); -webkit-font-smoothing: antialiased; }}
             a {{ color: inherit; text-decoration: none; }}
-            .wrap {{ max-width: 1020px; margin: 0 auto; padding: 36px 24px 72px; }}
-            .mast {{ text-align: center; padding-bottom: 28px; border-bottom: 2px solid var(--ink); }}
-            .mast-top {{ display: flex; justify-content: space-between; padding: 8px 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 18px; }}
-            h1 {{ font-family: var(--display); font-size: clamp(3.4rem, 9vw, 6rem); font-weight: 700; line-height: 0.9; letter-spacing: 0.06em; margin: 0; }}
-            .sub {{ font-family: var(--sans); font-size: 13.5px; color: var(--muted); margin: 12px 0 0; word-break: keep-all; }}
-            .featured {{ display: grid; grid-template-columns: 1.25fr 1fr; gap: 36px; padding: 38px 0 44px; border-bottom: 1px solid var(--rule); align-items: center; }}
-            .feat-media {{ position: relative; display: block; overflow: hidden; background: #221f1a; aspect-ratio: 16 / 10; }}
-            .feat-media img {{ width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s ease; }}
-            .feat-media:hover img {{ transform: scale(1.025); }}
-            .feat-badge {{ position: absolute; top: 14px; left: 14px; background: var(--accent); color: #FBF9F4; font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; padding: 5px 10px; }}
-            .cover-empty {{ width: 100%; height: 100%; background: var(--surface); display: grid; place-items: center; font-family: var(--display); font-size: 2rem; color: var(--accent); }}
-            .meta-line {{ display: flex; gap: 8px; align-items: center; font-family: var(--mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }}
-            .meta-no {{ color: var(--accent); font-weight: 500; }}
-            .feat-title {{ margin: 0 0 14px; font-size: clamp(1.5rem, 2.7vw, 2.1rem); line-height: 1.32; letter-spacing: -0.02em; word-break: keep-all; text-wrap: balance; }}
-            .feat-title a:hover {{ color: var(--accent); }}
-            .feat-stand {{ margin: 0 0 20px; font-size: 0.96rem; line-height: 1.78; color: var(--body); word-break: keep-all; }}
-            .feat-toc {{ list-style: none; margin: 0 0 24px; padding: 14px 0 0; border-top: 1px solid var(--rule); }}
-            .feat-toc li {{ display: flex; gap: 10px; font-family: var(--sans); font-size: 12.5px; line-height: 1.5; color: var(--muted); padding: 4px 0; word-break: keep-all; }}
-            .feat-toc span {{ font-family: var(--mono); font-size: 11px; color: var(--accent); flex-shrink: 0; }}
-            .cta-btn {{ display: inline-block; background: var(--ink); color: var(--paper); font-family: var(--sans); font-size: 13px; font-weight: 500; padding: 12px 24px; transition: background 0.15s ease; }}
-            .cta-btn:hover {{ background: var(--accent); }}
-            .back-section {{ padding-top: 38px; }}
-            .sec-bar {{ display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.2em; color: var(--muted); padding-bottom: 12px; border-bottom: 1px solid var(--rule); margin-bottom: 22px; }}
-            .back-card {{ display: grid; grid-template-columns: 280px 1fr; gap: 28px; padding: 20px; background: var(--surface); align-items: center; transition: border-color 0.15s ease; border: 1px solid transparent; }}
-            .back-card:hover {{ border-color: var(--accent); }}
-            .back-media {{ aspect-ratio: 16 / 10; overflow: hidden; background: #221f1a; }}
-            .back-media img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
-            .back-title {{ margin: 0 0 8px; font-size: 1.24rem; line-height: 1.38; word-break: keep-all; }}
-            .back-stand {{ margin: 0 0 12px; font-size: 0.9rem; line-height: 1.7; color: var(--body); word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
-            .back-link {{ font-family: var(--sans); font-size: 12.5px; font-weight: 600; color: var(--accent); }}
-            .empty-msg {{ text-align: center; padding: 64px 0; color: var(--muted); }}
-            footer {{ margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--rule); display: flex; justify-content: space-between; font-family: var(--sans); font-size: 12px; color: var(--muted); flex-wrap: wrap; gap: 8px; }}
-            @media (max-width: 780px) {{
-              .wrap {{ padding: 22px 16px 52px; }}
-              .featured {{ grid-template-columns: 1fr; gap: 22px; padding: 26px 0 34px; }}
-              .back-card {{ grid-template-columns: 1fr; gap: 16px; padding: 16px; }}
+            .sheet {{ max-width: 960px; margin: 0 auto; background: var(--paper); border: 1px solid #DDD5C7; box-shadow: 0 18px 48px rgba(23, 22, 20, 0.08); }}
+            .life-in {{ padding: 28px 48px 48px; }}
+            .life-folio {{ display: flex; justify-content: space-between; padding: 10px 0 12px; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule); font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }}
+            .life-folio .strong {{ color: var(--ink); font-weight: 500; }}
+            .life-mast-block {{ padding: 24px 0 20px; border-bottom: 1px solid var(--ink); display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }}
+            .life-wordmark {{ font-family: var(--display); font-weight: 700; font-size: clamp(54px, 8.2vw, 90px); line-height: 0.86; letter-spacing: -0.02em; margin: 0; }}
+            .life-wordmark .amp {{ font-style: italic; font-weight: 600; color: var(--accent); }}
+            .life-tagline {{ text-align: right; font-family: var(--serif); font-size: 13.5px; color: var(--body); line-height: 1.65; }}
+            .life-tagline span {{ display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }}
+            .life-spotlight {{ display: grid; grid-template-columns: 1.24fr 1fr; gap: 36px; padding: 32px 0 38px; border-bottom: 1px solid var(--rule); align-items: stretch; }}
+            .life-cover-card {{ position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #1B1917; display: block; }}
+            .life-cover-card img {{ width: 100%; height: 100%; object-fit: cover; object-position: 60% 54%; display: block; transition: transform 0.55s cubic-bezier(.22,1,.36,1); }}
+            .life-cover-card:hover img {{ transform: scale(1.03); }}
+            .life-cover-empty {{ display: grid; place-items: center; background: var(--surface); font-family: var(--display); font-size: 2rem; color: var(--accent); }}
+            .cover-scrim-life {{ position: absolute; inset: 0; background: radial-gradient(ellipse 75% 58% at 22% 90%, rgba(12,11,9,0.72) 0%, rgba(12,11,9,0) 72%), linear-gradient(180deg, rgba(14,13,11,0.64) 0%, rgba(14,13,11,0.12) 34%, rgba(14,13,11,0.10) 48%, rgba(12,11,9,0.92) 100%); }}
+            .life-cover-overlay {{ position: absolute; inset: 0; padding: 24px 26px; display: flex; flex-direction: column; justify-content: space-between; color: #FAF7F1; }}
+            .life-cover-top {{ display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }}
+            .life-cover-logo {{ font-family: var(--display); font-weight: 700; font-size: clamp(32px, 4.4vw, 50px); line-height: 0.88; letter-spacing: -0.01em; }}
+            .life-cover-logo .amp {{ font-style: italic; font-weight: 600; color: #E7CEAE; }}
+            .life-cover-stamp {{ font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; padding: 4px 8px; border: 1px solid rgba(250,247,241,0.45); color: rgba(250,247,241,0.92); }}
+            .life-cover-bottom h2 {{ margin: 0; font-size: clamp(19px, 2.2vw, 24px); font-weight: 600; line-height: 1.36; letter-spacing: -0.024em; word-break: keep-all; max-width: 16em; text-wrap: balance; text-shadow: 0 2px 14px rgba(0,0,0,0.52); }}
+            .life-cover-sub {{ margin: 9px 0 0; font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; color: rgba(250,247,241,0.74); }}
+            .life-spot-info {{ display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }}
+            .eyebrow-life {{ font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }}
+            .life-spot-date {{ font-family: var(--sans); font-size: 12px; color: var(--muted); margin-top: 4px; }}
+            .life-spot-title {{ margin: 12px 0 10px; font-size: 23px; font-weight: 600; line-height: 1.38; letter-spacing: -0.024em; word-break: keep-all; }}
+            .life-spot-title a:hover {{ color: var(--accent); }}
+            .life-spot-deck {{ margin: 0; font-size: 14px; line-height: 1.76; color: var(--body); word-break: keep-all; }}
+            .life-mini-toc {{ border-top: 1px solid var(--rule); padding-top: 12px; display: flex; flex-direction: column; gap: 7px; }}
+            .life-mini-row {{ display: flex; gap: 10px; font-family: var(--sans); font-size: 12.5px; line-height: 1.48; color: var(--body); word-break: keep-all; }}
+            .life-mini-row span:first-child {{ font-family: var(--mono); font-size: 10.5px; color: var(--accent); flex-shrink: 0; padding-top: 2px; }}
+            .life-cta {{ display: inline-block; background: var(--ink); color: var(--paper); font-family: var(--sans); font-size: 12.5px; font-weight: 500; padding: 11px 22px; transition: background 0.16s ease; }}
+            .life-cta:hover {{ background: var(--accent); }}
+            .life-shelf-head {{ display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; color: var(--muted); padding: 28px 0 12px; }}
+            .life-prev-card {{ display: grid; grid-template-columns: 200px 1fr auto; gap: 22px; padding: 18px 20px; background: var(--surface); border: 1px solid transparent; align-items: center; transition: border-color 0.16s ease; }}
+            .life-prev-card:hover {{ border-color: var(--accent); }}
+            .life-prev-thumb {{ position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: #1B1917; }}
+            .life-prev-thumb img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+            .life-prev-thumb .badge {{ position: absolute; top: 8px; left: 8px; background: rgba(23,22,20,0.82); color: #FAF7F1; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.14em; padding: 3px 6px; }}
+            .prev-empty {{ width: 100%; height: 100%; background: var(--rule); }}
+            .life-prev-body h3 {{ margin: 6px 0 6px; font-size: 17.5px; font-weight: 600; line-height: 1.4; word-break: keep-all; }}
+            .life-prev-body p {{ margin: 0; font-size: 13px; line-height: 1.68; color: var(--body); word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
+            .life-prev-go {{ font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--accent); white-space: nowrap; }}
+            .empty-msg {{ text-align: center; padding: 60px 0; color: var(--muted); }}
+            .life-colophon {{ margin-top: 40px; padding-top: 18px; border-top: 2px solid var(--ink); display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; font-family: var(--sans); font-size: 11.5px; line-height: 1.75; color: var(--muted); }}
+            .life-colophon strong {{ font-family: var(--display); font-size: 16px; color: var(--ink); }}
+            @media (max-width: 760px) {{
+              body {{ padding: 0; background: var(--paper); }}
+              .sheet {{ border: 0; box-shadow: none; }}
+              .life-in {{ padding: 18px 18px 38px; }}
+              .life-tagline {{ text-align: left; }}
+              .life-spotlight {{ grid-template-columns: 1fr; gap: 22px; padding: 24px 0 30px; }}
+              .life-prev-card {{ grid-template-columns: 1fr; gap: 14px; }}
             }}
           </style>
           </head>
           <body>
-            <div class="wrap">
-              <header class="mast">
-                <div class="mast-top">
-                  <span>{html.escape(SUBTITLE)}</span>
-                  <span>NEWSSTAND &middot; SEOUL</span>
+            <article class="sheet">
+              <div class="life-in">
+                <div class="life-folio">
+                  <span class="strong">WEEKEND PAPERS &middot; SEOUL</span>
+                  <span>EVERY FRIDAY</span>
                 </div>
-                <h1>{html.escape(MAG)}</h1>
-                <p class="sub">{html.escape(TAG)}</p>
-              </header>
-              {featured_html}
-              {back_html}
-              {empty_html}
-              <footer>
-                <span>{html.escape(MAG)} &mdash; 매주 금요일에 만나 볼 수 있습니다</span>
-                <span>WEEKEND DESK</span>
-              </footer>
-            </div>
+                <header class="life-mast-block">
+                  <h1 class="life-wordmark">LIFE <span class="amp">&amp;</span></h1>
+                  <div class="life-tagline">
+                    <span>DIGITAL EDITION &middot; RECENT {KEEP} ISSUES</span>
+                    {html.escape(TAG)}
+                  </div>
+                </header>
+                {featured_html}
+                {back_html}
+                {empty_html}
+                <footer class="life-colophon">
+                  <div>
+                    <strong>LIFE &amp;</strong> &mdash; {html.escape(SUBTITLE)}<br>
+                    매주 금요일에 만나 볼 수 있습니다. 공개 아카이브는 최근 {KEEP}호만 보관합니다.
+                  </div>
+                  <div>WEEKEND DESK &middot; SEOUL</div>
+                </footer>
+              </div>
+            </article>
           </body>
           </html>"""
-          import textwrap
           open("docs/index.html", "w", encoding="utf-8").write(textwrap.dedent(page).lstrip())
           print(f"rebuilt docs/index.html with {len(issues)} issue(s)")
           PY
