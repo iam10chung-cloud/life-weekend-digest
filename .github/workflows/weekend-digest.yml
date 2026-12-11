@@ -660,8 +660,6 @@ jobs:
 
                   <div class="life-cover-top">
 
-                    <div class="life-cover-logo">LIFE <span class="amp">&amp;</span></div>
-
                     <div class="life-cover-stamp">{html.escape(cur['no'])}</div>
 
                   </div>
@@ -906,11 +904,11 @@ jobs:
 
             .life-cover-empty {{ display: grid; place-items: center; background: var(--surface); font-family: var(--display); font-size: 2rem; color: var(--accent); }}
 
-            .cover-scrim-life {{ position: absolute; inset: 0; background: radial-gradient(ellipse 75% 58% at 22% 90%, rgba(12,11,9,0.72) 0%, rgba(12,11,9,0) 72%), linear-gradient(180deg, rgba(14,13,11,0.64) 0%, rgba(14,13,11,0.12) 34%, rgba(14,13,11,0.10) 48%, rgba(12,11,9,0.92) 100%); }}
+            .cover-scrim-life {{ position: absolute; inset: 0; background: radial-gradient(ellipse 75% 58% at 22% 90%, rgba(12,11,9,0.72) 0%, rgba(12,11,9,0) 72%), linear-gradient(180deg, rgba(14,13,11,0.28) 0%, rgba(14,13,11,0.04) 30%, rgba(14,13,11,0.10) 50%, rgba(12,11,9,0.90) 100%); }}
 
             .life-cover-overlay {{ position: absolute; inset: 0; padding: 24px 26px; display: flex; flex-direction: column; justify-content: space-between; color: #FAF7F1; }}
 
-            .life-cover-top {{ display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }}
+            .life-cover-top {{ display: flex; align-items: flex-start; justify-content: flex-end; gap: 12px; }}
 
             .life-cover-logo {{ font-family: var(--display); font-weight: 700; font-size: clamp(32px, 4.4vw, 50px); line-height: 0.88; letter-spacing: -0.01em; }}
 
