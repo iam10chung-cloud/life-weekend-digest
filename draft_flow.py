@@ -256,6 +256,7 @@ def draft_publish(args) -> int:
     from lifedigest import images as images_mod
     from lifedigest import override as override_mod
     from lifedigest import render_email, render_text
+    from lifedigest import stories as stories_mod
 
     quiet = args.quiet
     started = datetime.now(KST)
@@ -288,6 +289,47 @@ def draft_publish(args) -> int:
 
     from life_digest import next_issue_no  # life_digest.py 에 정의된 호 번호 산출 함수
     issue_no = args.issue_no or next_issue_no(history_mod.History(args.state_dir))
+
+    # ── 자체 발굴 기사(story:) 및 수동 추가 외부 기사(add:) ──
+    manual_locked: dict[int, tuple[str, str]] = {}  # id(article) -> (title, note)
+    if ov.story:
+        st = stories_mod.load_story(ov.story)
+        if st is None:
+            _say(quiet, f"  [주의] 발굴 기사 파일을 찾지 못했습니다: {ov.story}")
+        else:
+            stories_dir = os.path.join(args.out, "stories")
+            stories_mod.render_story_page(
+                st, issue_no, issue_date, stories_dir, back_href="../index.html",
+            )
+            story_url = (
+                f"{SITE_BASE_URL}stories/{st.slug}.html"
+                if SITE_BASE_URL
+                else f"stories/{st.slug}.html"
+            )
+            st_art = stories_mod.build_story_article(st, story_url)
+            if st.position == "lead" and not lead_locked:
+                picked.insert(0, st_art)
+                edited = {pos + 1: t for pos, t in edited.items()}
+                orig_to_new = {oi: pos + 1 for oi, pos in orig_to_new.items()}
+                lead_locked = True
+            elif st.position == "end":
+                picked.append(st_art)
+            else:
+                ins_idx = 1 if picked else 0
+                picked.insert(ins_idx, st_art)
+                edited = {(pos + 1 if pos >= ins_idx + 1 else pos): t for pos, t in edited.items()}
+                orig_to_new = {
+                    oi: (pos + 1 if pos >= ins_idx + 1 else pos)
+                    for oi, pos in orig_to_new.items()
+                }
+            manual_locked[id(st_art)] = (st.title, st.subtitle)
+            _say(quiet, f"  발굴 기사  {st.title} → stories/{st.slug}.html")
+
+    for add_item in (ov.adds or []):
+        add_art = stories_mod.build_manual_add_article(add_item)
+        picked.append(add_art)
+        manual_locked[id(add_art)] = (add_item.title, add_item.note)
+        _say(quiet, f"  수동 추가  {add_item.title} ({add_art.source_name})")
 
     # ── images ──
     images = None
@@ -348,11 +390,26 @@ def draft_publish(args) -> int:
             if i - 1 < len(issue.titles_md):
                 issue.titles_md[i - 1] = t
 
+    # 자체 발굴 기사(story:)와 수동 추가 기사(add:)는 에디터 원문 제목·소개를 그대로 고정한다.
+    for idx, a in enumerate(picked):
+        if id(a) in manual_locked:
+            m_title, m_note = manual_locked[id(a)]
+            if idx < len(issue.titles_web):
+                issue.titles_web[idx] = m_title
+            if idx < len(issue.titles_email):
+                issue.titles_email[idx] = m_title
+            if idx < len(issue.titles_md):
+                issue.titles_md[idx] = m_title
+            if m_note:
+                a.digest_note = m_note
+
     # 제목 아래 작은 글씨(노트)가 원제나 원문 요약을 그대로 반복하면 지운다.
     def _norm(x: str) -> str:
         return re.sub(r"[^0-9A-Za-z가-힣]", "", x or "")
 
     for a in picked:
+        if id(a) in manual_locked and manual_locked[id(a)][1]:
+            continue
         nn = _norm(a.digest_note)
         if not nn:
             continue
@@ -452,7 +509,8 @@ def draft_publish(args) -> int:
 
     if args.commit_history:
         hist = history_mod.History(args.state_dir)
-        hist.remember(picked, f"{issue_no:02d}")
+        hist_items = [a for a in picked if getattr(a, "source_kind", "") not in ("original", "manual")]
+        hist.remember(hist_items, f"{issue_no:02d}")
         hist.save()
         _say(quiet, f"이력  {hist.path}")
     return 0
