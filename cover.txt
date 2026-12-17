@@ -2,6 +2,6 @@
 이번 주 여덟 편은 거장의 빛이 깃든 밤 산책로부터 심야 책방, 집에서 끓이는 따뜻한 뱅쇼까지, 어둠을 온기로 밝히는 겨울밤 라이프스타일입니다.
 
 photo: assets/winter-cover-02.png
-#story: stories/example-story.md
+#story: stories/2026-12-19-teahouse.md
 #add: https://brunch.co.kr/@writer/123 | 겨울 산책 기록 | 차분한 에세이입니다 | 브런치
 #lead: 04
