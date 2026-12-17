@@ -1,7 +1,7 @@
 밤이 가장 길어지는 계절, 안으로 모아둔 온기를 나눕니다
 이번 주 여덟 편은 동지 앞둔 고요한 숲길부터 겨울밤의 티 테라피, 동네 책방의 필사 모임까지 긴 겨울밤을 따뜻하게 채우는 라이프스타일입니다.
 
-photo: assets/winter-cover-02.png
+photo: assets/winter_herbal_tea.jpg
 #story: stories/2026-12-19-teahouse.md
 #add: https://brunch.co.kr/@writer/123 | 겨울 산책 기록 | 차분한 에세이입니다 | 브런치
 #lead: 04
