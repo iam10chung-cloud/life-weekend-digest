@@ -1,7 +1,7 @@
 밤이 가장 길어지는 계절, 안으로 모아둔 온기를 나눕니다
 이번 주 여덟 편은 동지 앞둔 긴 겨울밤을 따뜻하고 건강하게 채우는 라이프스타일입니다.
 
-photo: assets/winter_herbal_tea.jpg
+photo: assets/winter-flower.png
 #story: stories/2026-12-19-teahouse.md
 add: https://www.ikunkang.com/news/articleView.html?idxno=22654 | 겨울 정화 식물 | 웰빙 생활백서 | 건강다이제스트
 #lead: 09
