@@ -1,7 +1,7 @@
-밤이 가장 길어지는 계절, 안으로 모아둔 온기를 나눕니다
+쌀쌀해진 날씨에 멈칫 멈칫  , 움츠러든 내 맘에 온기 싸~악
 이번 주 여덟 편은 동지 앞둔 긴 겨울밤을 따뜻하고 건강하게 채우는 라이프스타일입니다.
 
 photo: assets/winter-flower.png
 #story: stories/2026-12-19-teahouse.md
-add: https://www.ikunkang.com/news/articleView.html?idxno=22654 | 겨울 정화 식물 | 웰빙 생활백서 | 건강다이제스트
-#lead: 09
+add: https://www.ikunkang.com/news/articleView.html?idxno=22654 | 환기 어려운 겨울, 반려식물로 상쾌한 공기  | 웰빙 생활백서 | 건강다이제스트
+lead: 09
