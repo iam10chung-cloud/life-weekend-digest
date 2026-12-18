@@ -123,10 +123,17 @@ def load_concept() -> dict:
             continue
         if not lines:
             continue
-        queries = [ln.split(":", 1)[1].strip() for ln in lines
-                   if ln.startswith("검색") and ":" in ln]
-        queries = [q for q in queries if q]
-        concept = next((ln for ln in lines if not ln.startswith("검색")), "")
+        queries = []
+        concept = ""
+        for ln in lines:
+            norm = ln.replace("：", ":")
+            low = norm.lower()
+            if ":" in norm and (norm.startswith(("검색", "키워드")) or low.startswith(("query:", "keyword:"))):
+                q = norm.split(":", 1)[1].strip()
+                if q:
+                    queries.append(q)
+            elif not concept and not norm.startswith("다음 주") and not norm.startswith("다음주"):
+                concept = ln
         if concept or queries:
             return {"concept": concept[:80], "queries": queries[:6],
                     "file": os.path.basename(path)}
@@ -139,8 +146,11 @@ def _concept_sources() -> list[Source]:
     # 2026-11-13 개정 (No. 46 실측): 컨셉 '단풍' 기사가 8편 중 0편, 보도자료가
     # 4편. 컨셉 기사가 톤 점수 경쟁에서 밀리지 않게 base 0.5→1.2, 상한 3→5.
     # 컨셉 검색 기사에도 하드 블록(보도자료 차단)은 그대로 적용된다.
+    # 2026-12-18 개정: 컨셉 검색어 기간을 7d→14d로 넓히고 가중치(1.2→2.2)·상한(5→6)을 강화해
+    # 고정 축(여행·식단 등)에 밀리지 않고 이번 주 기획 방향 기사가 안정적으로 선별되게 한다.
     for i, q in enumerate(c["queries"], 1):
-        out.append(Source(f"concept_{i}", f"컨셉·{q}", _gn(f"{q} when:7d"), "query", 1.2, 5))
+        q_full = q if "when:" in q.lower() else f"{q} when:14d"
+        out.append(Source(f"concept_{i}", f"컨셉·{q}", _gn(q_full), "query", 2.2, 6))
     return out
 
 

@@ -80,7 +80,7 @@ class Override:
     cover_line: str = ""
     standfirst: str = ""
     photo: str = ""
-    lead: int | None = None
+    lead: int | str | None = None
     season: str = ""
     story: str = ""
     adds: list[ManualAdd] = field(default_factory=list)
@@ -152,9 +152,18 @@ def _clean_story_path(value: str) -> str:
     return v[:240]
 
 
-def _parse_lead(value: str) -> int | None:
-    """Parse `lead: 3` (or `lead: 03`, `lead: 3번 # 메모`) into a positive int."""
+def _parse_lead(value: str) -> int | str | None:
+    """Parse `lead: 3`, `lead: 09` (add article), `lead: add`, or `lead: story`."""
     v = re.split(r"\s+#", (value or "").strip())[0].strip()
+    low = v.lower()
+    if low in ("add", "추가", "수동", "add1") or re.match(r"^(?:add|추가)\s*[:#]?\s*1$", low):
+        return "add"
+    m_add = re.match(r"^(?:add|추가)\s*[:#]?\s*(\d{1,2})$", low)
+    if m_add:
+        n = int(m_add.group(1))
+        return f"add:{n}" if n >= 1 else "add"
+    if low in ("story", "발굴", "원고", "자체"):
+        return "story"
     m = re.match(r"^(\d{1,2})(?:\s*번)?\b", v)
     if not m:
         return None
@@ -198,7 +207,7 @@ def _parse_add(value: str) -> ManualAdd | None:
 def _parse(text: str) -> Override:
     lines: list[str] = []
     photo = ""
-    lead: int | None = None
+    lead: int | str | None = None
     season = ""
     story = ""
     adds: list[ManualAdd] = []
@@ -328,7 +337,7 @@ def write_template(path: str, cover_line: str = "", standfirst: str = "") -> boo
         "#   1번째 줄   커버라인 — `|` 를 넣은 자리에서 줄바꿈됩니다",
         "#   2번째 줄   스탠드퍼스트 — 커버라인 아래 한 줄 설명",
         "#   photo:     표지 사진 경로 (예: photo: assets/cover.jpg)",
-        "#   lead:      커버스토리(01번)로 올릴 초안 번호 (예: lead: 4)",
+        "#   lead:      커버스토리(01번) 지정 — 초안 번호(예: lead: 4) 또는 수동 기사(lead: add)",
         "#   story:     자체 발굴 기사(.md) 경로 (예: story: stories/2026-12-19-teahouse.md)",
         "#   add:       수동 추가 외부 기사 — URL | 제목 | 한 줄 소개(선택) | 출처(선택)",
         "#",
