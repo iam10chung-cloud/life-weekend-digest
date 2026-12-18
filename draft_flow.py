@@ -165,7 +165,7 @@ def load_draft(path: str = "draft/issue.json"):
 def apply_editorial_plan(
     articles: list,
     titles_path: str | None = "draft/titles.txt",
-    lead_orig_idx: int | None = None,
+    lead_orig_idx: int | str | None = None,
 ) -> tuple[list, dict[int, str], list[int], bool, dict[int, int], str | None]:
     """Apply `draft/titles.txt` edits & deletions and `cover.txt` `lead: NN`.
 
@@ -222,7 +222,7 @@ def apply_editorial_plan(
             indexed = kept
 
     lead_locked = False
-    if lead_orig_idx is not None:
+    if isinstance(lead_orig_idx, int) and 1 <= lead_orig_idx <= total:
         match_pos = next((pos for pos, (oi, _) in enumerate(indexed) if oi == lead_orig_idx), None)
         if match_pos is not None:
             pair = indexed.pop(match_pos)
@@ -230,7 +230,7 @@ def apply_editorial_plan(
             lead_locked = True
         else:
             extra = (
-                f"lead: {lead_orig_idx:02d} 기사가 제외되었거나 범위를 벗어나(1~{total}) 기본 순서로 발행합니다."
+                f"lead: {lead_orig_idx:02d} 기사가 제외되어 기본 순서로 발행합니다."
             )
             warning = f"{warning} / {extra}" if warning else extra
 
@@ -280,7 +280,7 @@ def draft_publish(args) -> int:
         _say(quiet, f"  [주의] {warn}")
     if excluded:
         _say(quiet, f"  기사 제외  {', '.join(f'{i:02d}' for i in excluded)} ({len(excluded)}편 제외 → {len(picked)}편 발행)")
-    if lead_locked and ov.lead is not None:
+    if lead_locked and isinstance(ov.lead, int):
         _say(quiet, f"  커버스토리 고정  원본 {ov.lead:02d}번 → 01번 ({picked[0].title})")
     if ov.season:
         _say(quiet, f"  전례 시기 색  {ov.season}")
@@ -307,7 +307,8 @@ def draft_publish(args) -> int:
                 else f"stories/{st.slug}.html"
             )
             st_art = stories_mod.build_story_article(st, story_url)
-            if st.position == "lead" and not lead_locked:
+            _explicit_add_lead = (ov.lead == "add") or (isinstance(ov.lead, str) and ov.lead.startswith("add:")) or (isinstance(ov.lead, int) and ov.lead > orig_count)
+            if st.position == "lead" and not lead_locked and not _explicit_add_lead:
                 picked.insert(0, st_art)
                 edited = {pos + 1: t for pos, t in edited.items()}
                 orig_to_new = {oi: pos + 1 for oi, pos in orig_to_new.items()}
@@ -325,11 +326,40 @@ def draft_publish(args) -> int:
             manual_locked[id(st_art)] = (st.title, st.subtitle)
             _say(quiet, f"  발굴 기사  {st.title} → stories/{st.slug}.html")
 
+    added_arts: list = []
     for add_item in (ov.adds or []):
         add_art = stories_mod.build_manual_add_article(add_item)
         picked.append(add_art)
+        added_arts.append(add_art)
         manual_locked[id(add_art)] = (add_item.title, add_item.note)
         _say(quiet, f"  수동 추가  {add_item.title} ({add_art.source_name})")
+
+    # `lead: add` / `lead: 추가` 또는 초안 개수(예: 8) 이후 번호(`lead: 09`)로 수동 추가 기사를 01번 커버스토리로 승격
+    want_add_idx: int | None = None
+    if ov.lead == "add":
+        want_add_idx = 0
+    elif isinstance(ov.lead, str) and ov.lead.startswith("add:"):
+        want_add_idx = int(ov.lead.split(":", 1)[1]) - 1
+    elif isinstance(ov.lead, int) and ov.lead > orig_count:
+        want_add_idx = ov.lead - orig_count - 1
+
+    if want_add_idx is not None:
+        if 0 <= want_add_idx < len(added_arts):
+            target_art = added_arts[want_add_idx]
+            cur_idx = next(i for i, a in enumerate(picked) if a is target_art)
+            if cur_idx != 0:
+                picked.pop(cur_idx)
+                picked.insert(0, target_art)
+                edited = {(pos + 1 if pos <= cur_idx else pos): t for pos, t in edited.items()}
+                orig_to_new = {
+                    oi: (pos + 1 if pos <= cur_idx else pos)
+                    for oi, pos in orig_to_new.items()
+                }
+            lead_locked = True
+            _say(quiet, f"  커버스토리 고정  수동 추가 기사 → 01번 ({target_art.title})")
+        else:
+            max_n = orig_count + len(added_arts)
+            _say(quiet, f"  [주의] lead: {ov.lead} 기사를 찾지 못해(범위 1-{max_n}) 기본 순서로 발행합니다.")
 
     # ── images ──
     images = None
