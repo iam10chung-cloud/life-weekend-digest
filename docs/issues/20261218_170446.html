@@ -222,6 +222,16 @@
     margin: 18px 0 0;
   }
   .life-hero-clean img { object-position: center center; }
+  .cover-scrim-top-only {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(14, 13, 11, 0.34) 0%, rgba(14, 13, 11, 0.08) 26%, rgba(14, 13, 11, 0) 44%);
+  }
+  .life-hero-overlay-top {
+    justify-content: flex-start;
+    pointer-events: none;
+  }
   .life-hero-caption-head {
     padding: 24px 0 4px;
   }
@@ -534,12 +544,15 @@
         <span class="life-folio-right">2026. 12. 18 &middot; SEOUL</span>
       </nav>
 
-      <header class="life-masthead-bar">
-        <div class="life-hero-logo life-hero-logo-paper">LIFE <span class="amp-dark">&amp;</span></div>
-        <div class="life-masthead-sub">WEEKEND PAPERS &middot; NO. 51</div>
-      </header>
       <figure class="life-hero life-hero-clean">
         <img src="img/cover-clean-225408d1b3865799.jpg" alt="LIFE &amp; No. 51 표지 사진" loading="eager">
+        <div class="cover-scrim-top-only" aria-hidden="true"></div>
+        <div class="life-hero-overlay life-hero-overlay-top">
+          <div class="life-cover-top">
+            <div class="life-hero-logo">LIFE <span class="amp">&amp;</span></div>
+            <div class="life-cover-stamp">NO. 51 &middot; SEOUL</div>
+          </div>
+        </div>
       </figure>
       <div class="life-hero-caption-head">
         <div class="life-hero-kicker life-hero-kicker-dark">COVER STORY &middot; 2026. 12. 18</div>
@@ -584,7 +597,7 @@
             <h3 class="life-card-title">
               <a href="https://kormedi.com/2925284/" target="_blank" rel="noopener noreferrer">살이 안찌는 그 언니의 비밀 &#x27;기초대사량&#x27;</a>
             </h3>
-            <p class="life-note">덜 먹거나 다그치지 않아도 우리 몸은 스스로 온기를 내며 에너지를 씁니다. 기초대사량을 지키며 몸의 자연스러운 리듬을 되찾는 매일의 습관입니다.</p>
+            <p class="life-note">남들과 비슷하게 먹어도 쉽게 무거워지는 몸을 살핍니다. 굶기보다 일상의 작은 결을 바꾸어 몸속 기초대사를 깨우는 담담한 조언입니다.</p>
           </div>
           <div class="life-meta-row">
             <span>코메디닷컴</span>
@@ -598,7 +611,7 @@
             <h3 class="life-card-title">
               <a href="https://news.google.com/rss/articles/CBMiZkFVX3lxTFBUTUcyYnV2NUhKWVNBcWRHNFVaYlAzYmY1cU9pcFNmaHdram10X1hKaWdxa0xRakdaajFiZDN4Mkd2VlUxLURLYkhJXzhsWE1Bd3Z5Nm9aMTAwdkF1dG1XMzE1elZldw?oc=5" target="_blank" rel="noopener noreferrer">섬-섬-섬, 발길 닿는대로 &#x27;섬 마실&#x27; 떠나요</a>
             </h3>
-            <p class="life-note">신안의 물길 위에 놓인 나무다리를 따라 안좌도에서 박지도, 반월도까지 걷습니다. 바다와 갯벌의 냄새를 맡으며 서두르지 않고 건너는 섬 마실의 기록입니다.</p>
+            <p class="life-note">신안 안좌도와 박지도, 반월도를 잇는 나무다리를 걷습니다. 조수에 따라 빛이 달라지는 바다를 곁에 두고 느긋하게 섬을 돕니다.</p>
           </div>
           <div class="life-meta-row">
             <span>vegannews.co.kr</span>
@@ -612,7 +625,7 @@
             <h3 class="life-card-title">
               <a href="https://news.google.com/rss/articles/CBMiTkFVX3lxTFBNcThScEI2TUlMdG9wLWo3WVNXc3lhRVhENkpyUE9BamkyU3NJVDhkR2VVSVU0UkxtZGN3dzFmSWtSUlh1b3NCN1VmemViQQ?oc=5" target="_blank" rel="noopener noreferrer">깊은 산 속살 그대로, 중앙아시아의 스위스</a>
             </h3>
-            <p class="life-note">중앙아시아의 거친 산맥 속에는 닳지 않은 자연의 결이 남아 있습니다. 고요한 침엽수림과 차가운 호수를 바라보며 복잡한 마음을 비워내는 시간입니다.</p>
+            <p class="life-note">중앙아시아의 깊은 산자락, 사람의 손을 덜 탄 침엽수림과 설산의 풍경을 기록했습니다. 웅장한 자연 속에 홀로 서는 시간을 권합니다.</p>
           </div>
           <div class="life-meta-row">
             <span>브런치</span>
@@ -634,7 +647,7 @@
             <h3 class="life-card-title">
               <a href="https://news.google.com/rss/articles/CBMikwFBVV95cUxPSkpBRzQ3Z0hHSnZ6WjZKbE5qQTYxbG9SNnZVYzVtQ3ZrMnhja0RNWXZGYlFtbVZsLWpGQ0NRNjIwQUw0WVZyMFZ1STFwZUtWdFFvS0VfeEdtb0QwbURFbjVwd2I5RzREMm1kbGpkNnRwVDlIYzB5QjhoRUNQU0djcEdfbTd3QXgxR1FzU3JjaDhteXc?oc=5" target="_blank" rel="noopener noreferrer">대나무 피리 에세이로 스탠포드에 갔다고?</a>
             </h3>
-            <p class="life-note">베트남의 한 소년이 대나무 피리 소리에 담긴 삶을 글에 담아 세상과 닿았습니다. 소박한 악기 하나가 어떻게 한 사람의 진심 어린 세계를 증명했는지 봅니다.</p>
+            <p class="life-note">베트남 전통 악기인 대나무 피리의 결을 글로 옮겨 세계와 대화한 한 청년의 이야기입니다. 익숙한 사물이 건네는 진솔한 힘을 읽습니다.</p>
           </div>
           <div class="life-meta-row">
             <span>vietnam.vn</span>
@@ -648,7 +661,7 @@
             <h3 class="life-card-title">
               <a href="https://news.google.com/rss/articles/CBMiVEFVX3lxTE1SbzlGaUZCazc4LUhLMUtwY3R4aHp5TEZhMjlDdUptYXpVWVJYaDhKcnU0T0JBOHJBdFV5aXEzbEJMbXF2NGI0cWlTSzRJN2JfZ0tKRQ?oc=5" target="_blank" rel="noopener noreferrer">MZ의 여행법, 1박3일 해외서 짧고 알차게</a>
             </h3>
-            <p class="life-note">단 며칠의 틈을 내어 먼 도시의 새벽 공기를 마시고 돌아옵니다. 긴 휴가가 없어도 낯선 공기를 들이마시며 일상의 무게를 털어내는 짧은 여행법입니다.</p>
+            <p class="life-note">금요일 밤에 떠나 월요일 아침에 돌아오는 짧은 여정을 들여다봅니다. 바쁜 일상 속에서도 낯선 공기를 들이마시려는 젊은 걸음들입니다.</p>
           </div>
           <div class="life-meta-row">
             <span>매일경제</span>
@@ -662,7 +675,7 @@
             <h3 class="life-card-title">
               <a href="https://news.google.com/rss/articles/CBMia0FVX3lxTFB2Q2xKbnZDelBkclNQdk1MTlBSR2RKOFBUNGZvQXZ4am44SWdUeG45OTQzcHZ2enB2NTRsVlhBWks1eGM1LUNacUN3Nm9yc2lwT292NkVIX0w3eHVNdzZsejlsRHNkV1I2eENN?oc=5" target="_blank" rel="noopener noreferrer">나 자신을 되찾은 치유의 시간 &#x27;성지혜윰길&#x27;</a>
             </h3>
-            <p class="life-note">전주의 고요한 순례길을 따라 천천히 걸음을 옮깁니다. 스마트폰을 내려놓고 바람 소리와 낙엽 밟는 소리에 귀를 기울이며 흩어진 마음을 가지런히 모읍니다.</p>
+            <p class="life-note">전주의 역사와 신앙이 깃든 성지혜윰길을 천천히 거닙니다. 복잡한 생각을 내려놓고 한 걸음씩 흙길을 디디며 마주하는 온전한 쉼입니다.</p>
           </div>
           <div class="life-meta-row">
             <span>jeonmin.co.kr</span>
@@ -681,7 +694,7 @@
           <span class="life-brief-num">08</span>
           <div>
             <h3 class="life-brief-title"><a href="https://www.k-health.com/news/articleView.html?idxno=102919" target="_blank" rel="noopener noreferrer">손발 저림, 그러다 말겠지... 동상 아닌가요?</a></h3>
-            <p class="life-brief-note">단순한 저림인 줄 알고 지나치기 쉬운 겨울철 한랭 손상을 살핍니다. 뜨거운 물 대신 미온수를 찾고, 차가워진 살갗을 천천히 보듬는 올바른 대처를 전합니다.</p>
+            <p class="life-brief-note">겨울철 손발 저림과 감각 둔화를 무심코 넘기지 않도록 살핍니다. 뜨거운 물에 섣불리 담그지 않고 서서히 온기를 되찾는 올바른 대처법입니다.</p>
           </div>
           <div class="life-brief-right">
             <span>헬스경향</span>
