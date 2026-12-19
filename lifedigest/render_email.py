@@ -315,8 +315,24 @@ def render_email(
             f'웹 매거진으로 보기 &#8599;</a>'
         )
 
-    cover = (images or {}).get("cover")
-    masthead_html = ""
+    # Option A: always prefer the clean, text-free photograph for email so
+    # the cover image is never darkened or buried under baked text/scrim.
+    cover = (images or {}).get("cover_clean") or (images or {}).get("cover")
+    masthead_html = (
+        f'<tr><td style="padding:20px 0 12px 0;border-bottom:1px solid {RULE};">'
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+        f'<td align="left" valign="bottom">'
+        f'<div style="font-family:{DISPLAY_EMAIL};font-size:48px;'
+        f'line-height:0.9;font-weight:700;letter-spacing:-0.02em;color:{INK};">'
+        f'LIFE <span style="font-style:italic;font-weight:600;color:{ACCENT};">&amp;</span></div>'
+        f'</td>'
+        f'<td align="right" valign="bottom" style="padding-bottom:4px;">'
+        f'<div style="font-family:{MONO_EMAIL};font-size:10px;letter-spacing:0.24em;'
+        f'text-transform:uppercase;color:{MUTED};">{esc(subtitle)}</div>'
+        f'</td>'
+        f'</tr></table>'
+        f'</td></tr>'
+    )
     cover_html = ""
     if cover:
         cover_img = (
@@ -331,24 +347,12 @@ def render_email(
                 f'style="text-decoration:none;display:block;">{cover_img}</a>'
             )
         cover_html = f'<tr><td style="padding:18px 0 0 0;">{cover_img}</td></tr>'
-    else:
-        masthead_html = (
-            f'<tr><td style="padding:26px 0 4px 0;">'
-            f'<div style="font-family:{DISPLAY_EMAIL};font-size:58px;'
-            f'line-height:0.9;font-weight:700;letter-spacing:-0.02em;color:{INK};">'
-            f'LIFE <span style="font-style:italic;font-weight:600;color:{ACCENT};">&amp;</span></div>'
-            f'</td></tr>'
-            f'<tr><td style="padding:6px 0 18px 0;border-bottom:1px solid {RULE};">'
-            f'<div style="font-family:{MONO_EMAIL};font-size:10px;letter-spacing:0.26em;'
-            f'text-transform:uppercase;color:{MUTED};">{esc(subtitle)}</div>'
-            f'</td></tr>'
-        )
 
     fallback_headline = ""
-    if not cover and clean_title:
+    if clean_title:
         fallback_headline = (
-            f'<div style="font-family:{SERIF_EMAIL};font-size:28px;line-height:1.28;font-weight:700;'
-            f'letter-spacing:-0.02em;color:{INK};padding:4px 0 10px 0;word-break:keep-all;">'
+            f'<div style="font-family:{SERIF_EMAIL};font-size:27px;line-height:1.32;font-weight:700;'
+            f'letter-spacing:-0.024em;color:{INK};padding:4px 0 12px 0;word-break:keep-all;">'
             f'{_cover_lines_html(issue.cover_line)}</div>'
         )
 
@@ -586,20 +590,17 @@ def render_reader_web(
 
     if cover_src and is_clean_cover:
         hero_html = f"""
-      <figure class="life-hero">
+      <header class="life-masthead-bar">
+        <div class="life-hero-logo life-hero-logo-paper">LIFE <span class="amp-dark">&amp;</span></div>
+        <div class="life-masthead-sub">WEEKEND PAPERS &middot; NO. {issue_no:02d}</div>
+      </header>
+      <figure class="life-hero life-hero-clean">
         <img src="{esc(cover_src)}" alt="LIFE &amp; No. {issue_no:02d} 표지 사진" loading="eager">
-        <div class="cover-scrim-life" aria-hidden="true"></div>
-        <figcaption class="life-hero-overlay">
-          <div class="life-cover-top">
-            <div class="life-hero-logo">LIFE <span class="amp">&amp;</span></div>
-            <div class="life-cover-stamp">NO. {issue_no:02d} &middot; SEOUL</div>
-          </div>
-          <div>
-            <div class="life-hero-kicker">COVER STORY &middot; {date_kr}</div>
-            <h1 class="life-hero-title">{hero_title_html}</h1>
-          </div>
-        </figcaption>
-      </figure>"""
+      </figure>
+      <div class="life-hero-caption-head">
+        <div class="life-hero-kicker life-hero-kicker-dark">COVER STORY &middot; {date_kr}</div>
+        <h1 class="life-hero-title life-hero-title-dark">{hero_title_html}</h1>
+      </div>"""
     elif cover_src:
         hero_html = f"""
       <figure class="life-hero-stamped">
@@ -917,7 +918,39 @@ def render_reader_web(
     text-wrap: balance;
     text-shadow: 0 2px 16px rgba(0, 0, 0, 0.52);
   }}
-  .life-hero-title-dark {{ color: var(--ink); text-shadow: none; }}
+  .life-hero-title-dark {{ color: var(--ink); text-shadow: none; max-width: none; }}
+  .life-masthead-bar {{
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 22px 0 14px;
+    border-bottom: 1px solid var(--rule);
+  }}
+  .life-hero-logo-paper {{
+    color: var(--ink);
+    text-shadow: none;
+    font-size: clamp(38px, 5.8vw, 64px);
+  }}
+  .life-masthead-sub {{
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-bottom: 5px;
+    white-space: nowrap;
+  }}
+  .life-hero-clean {{
+    aspect-ratio: 16 / 9;
+    max-height: 72vh;
+    min-height: 240px;
+    margin: 18px 0 0;
+  }}
+  .life-hero-clean img {{ object-position: center center; }}
+  .life-hero-caption-head {{
+    padding: 24px 0 4px;
+  }}
   .life-hero-stamped {{ margin: 20px 0 0; }}
   .life-hero-stamped img {{ width: 100%; height: auto; display: block; }}
   .life-hero-typo {{
@@ -1199,7 +1232,10 @@ def render_reader_web(
     body {{ padding: 0; background: var(--paper); }}
     .sheet {{ border: 0; box-shadow: none; }}
     .life-in {{ padding: 18px 18px 40px; }}
-    .life-hero {{ aspect-ratio: 4 / 3; max-height: none; min-height: 260px; margin-top: 14px; }}
+    .life-hero {{ aspect-ratio: 4 / 3; max-height: none; min-height: 220px; margin-top: 14px; }}
+    .life-hero-clean {{ aspect-ratio: 16 / 10; min-height: 190px; }}
+    .life-masthead-bar {{ padding: 16px 0 10px; }}
+    .life-hero-caption-head {{ padding: 18px 0 2px; }}
     .life-cover-stamp {{ display: none; }}
     .life-deck-bar {{ grid-template-columns: 1fr; gap: 18px; padding: 20px 0; }}
     .life-deck-meta {{ border-left: 0; border-top: 1px solid var(--rule); padding: 14px 0 0; }}
