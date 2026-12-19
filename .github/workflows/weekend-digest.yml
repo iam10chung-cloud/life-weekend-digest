@@ -422,18 +422,8 @@ jobs:
               br_cls = " manual-br" if cur["manual_br"] else ""
               if cur["cover"] and cur["clean"]:
                   cover_card = f"""
-              <a class="life-cover-card" href="{html.escape(cur['href'], True)}" aria-label="{html.escape(MAG + ' ' + cur['no'], True)} 펼치기">
+              <a class="life-cover-card life-cover-pure" href="{html.escape(cur['href'], True)}" aria-label="{html.escape(MAG + ' ' + cur['no'], True)} 펼치기">
                 <img src="{html.escape(cur['cover'], True)}" alt="{html.escape(cur['title'], True)}" loading="eager">
-                <div class="cover-scrim-life" aria-hidden="true"></div>
-                <div class="life-cover-overlay">
-                  <div class="life-cover-top">
-                    <div class="life-cover-stamp">{html.escape(cur['no'])}</div>
-                  </div>
-                  <div class="life-cover-bottom">
-                    <h2 class="{br_cls.strip()}">{cur['title_html']}</h2>
-                    <p class="life-cover-sub">{html.escape(cur['date'])} &middot; SEOUL</p>
-                  </div>
-                </div>
               </a>"""
               elif cur["cover"]:
                   cover_card = f"""
@@ -454,11 +444,7 @@ jobs:
                   )
                   toc_html = f'<div class="life-mini-toc"><div class="life-mini-head">IN THIS ISSUE</div>{rows}</div>'
               stand_p = f'<p class="life-spot-deck">{html.escape(cur["stand"])}</p>' if cur["stand"] else ""
-              spot_title_html = (
-                  ""
-                  if cur["cover"]
-                  else f'<h2 class="life-spot-title{br_cls}"><a href="{html.escape(cur["href"], True)}">{cur["title_html"]}</a></h2>'
-              )
+              spot_title_html = f'<h2 class="life-spot-title{br_cls}"><a href="{html.escape(cur["href"], True)}">{cur["title_html"]}</a></h2>'
               featured_html = f"""
             <section class="life-spotlight" aria-label="최신호">
               {cover_card}
