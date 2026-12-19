@@ -529,7 +529,8 @@ def draft_publish(args) -> int:
         mail_issue.cover_line = clean_title
         # 본문에서 기사 썸네일을 생략하므로 미참조 CID가 Gmail 첨부파일 칩으로
         # 붙지 않도록 cover만 메일러에 전달한다.
-        mail_images = {"cover": images["cover"]} if (images and images.get("cover")) else None
+        _mail_cov = (images.get("cover_clean") or images.get("cover")) if images else None
+        mail_images = {"cover": _mail_cov} if _mail_cov else None
         try:
             mailer.send(email_html, subject, picked, mail_issue, images=mail_images)
         except mailer.MailError as exc:
