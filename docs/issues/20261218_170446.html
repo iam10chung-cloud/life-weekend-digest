@@ -192,7 +192,39 @@
     text-wrap: balance;
     text-shadow: 0 2px 16px rgba(0, 0, 0, 0.52);
   }
-  .life-hero-title-dark { color: var(--ink); text-shadow: none; }
+  .life-hero-title-dark { color: var(--ink); text-shadow: none; max-width: none; }
+  .life-masthead-bar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 22px 0 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .life-hero-logo-paper {
+    color: var(--ink);
+    text-shadow: none;
+    font-size: clamp(38px, 5.8vw, 64px);
+  }
+  .life-masthead-sub {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-bottom: 5px;
+    white-space: nowrap;
+  }
+  .life-hero-clean {
+    aspect-ratio: 16 / 9;
+    max-height: 72vh;
+    min-height: 240px;
+    margin: 18px 0 0;
+  }
+  .life-hero-clean img { object-position: center center; }
+  .life-hero-caption-head {
+    padding: 24px 0 4px;
+  }
   .life-hero-stamped { margin: 20px 0 0; }
   .life-hero-stamped img { width: 100%; height: auto; display: block; }
   .life-hero-typo {
@@ -474,7 +506,10 @@
     body { padding: 0; background: var(--paper); }
     .sheet { border: 0; box-shadow: none; }
     .life-in { padding: 18px 18px 40px; }
-    .life-hero { aspect-ratio: 4 / 3; max-height: none; min-height: 260px; margin-top: 14px; }
+    .life-hero { aspect-ratio: 4 / 3; max-height: none; min-height: 220px; margin-top: 14px; }
+    .life-hero-clean { aspect-ratio: 16 / 10; min-height: 190px; }
+    .life-masthead-bar { padding: 16px 0 10px; }
+    .life-hero-caption-head { padding: 18px 0 2px; }
     .life-cover-stamp { display: none; }
     .life-deck-bar { grid-template-columns: 1fr; gap: 18px; padding: 20px 0; }
     .life-deck-meta { border-left: 0; border-top: 1px solid var(--rule); padding: 14px 0 0; }
@@ -499,20 +534,17 @@
         <span class="life-folio-right">2026. 12. 18 &middot; SEOUL</span>
       </nav>
 
-      <figure class="life-hero">
+      <header class="life-masthead-bar">
+        <div class="life-hero-logo life-hero-logo-paper">LIFE <span class="amp-dark">&amp;</span></div>
+        <div class="life-masthead-sub">WEEKEND PAPERS &middot; NO. 51</div>
+      </header>
+      <figure class="life-hero life-hero-clean">
         <img src="img/cover-clean-225408d1b3865799.jpg" alt="LIFE &amp; No. 51 표지 사진" loading="eager">
-        <div class="cover-scrim-life" aria-hidden="true"></div>
-        <figcaption class="life-hero-overlay">
-          <div class="life-cover-top">
-            <div class="life-hero-logo">LIFE <span class="amp">&amp;</span></div>
-            <div class="life-cover-stamp">NO. 51 &middot; SEOUL</div>
-          </div>
-          <div>
-            <div class="life-hero-kicker">COVER STORY &middot; 2026. 12. 18</div>
-            <h1 class="life-hero-title">쌀쌀해진 날씨에 멈칫 멈칫<br>움츠러든 내 맘에 온기 싸~악</h1>
-          </div>
-        </figcaption>
       </figure>
+      <div class="life-hero-caption-head">
+        <div class="life-hero-kicker life-hero-kicker-dark">COVER STORY &middot; 2026. 12. 18</div>
+        <h1 class="life-hero-title life-hero-title-dark">쌀쌀해진 날씨에 멈칫 멈칫<br>움츠러든 내 맘에 온기 싸~악</h1>
+      </div>
 
       <section class="life-deck-bar" aria-label="이번 호 소개">
         <p class="life-deck-text">이번 주 여덟 편은 동지 앞둔 긴 겨울밤을 따뜻하고 건강하게 채우는 라이프스타일입니다.</p>
@@ -552,7 +584,7 @@
             <h3 class="life-card-title">
               <a href="https://kormedi.com/2925284/" target="_blank" rel="noopener noreferrer">살이 안찌는 그 언니의 비밀 &#x27;기초대사량&#x27;</a>
             </h3>
-            
+            <p class="life-note">덜 먹거나 다그치지 않아도 우리 몸은 스스로 온기를 내며 에너지를 씁니다. 기초대사량을 지키며 몸의 자연스러운 리듬을 되찾는 매일의 습관입니다.</p>
           </div>
           <div class="life-meta-row">
             <span>코메디닷컴</span>
@@ -566,7 +598,7 @@
             <h3 class="life-card-title">
               <a href="https://news.google.com/rss/articles/CBMiZkFVX3lxTFBUTUcyYnV2NUhKWVNBcWRHNFVaYlAzYmY1cU9pcFNmaHdram10X1hKaWdxa0xRakdaajFiZDN4Mkd2VlUxLURLYkhJXzhsWE1Bd3Z5Nm9aMTAwdkF1dG1XMzE1elZldw?oc=5" target="_blank" rel="noopener noreferrer">섬-섬-섬, 발길 닿는대로 &#x27;섬 마실&#x27; 떠나요</a>
             </h3>
-            
+            <p class="life-note">신안의 물길 위에 놓인 나무다리를 따라 안좌도에서 박지도, 반월도까지 걷습니다. 바다와 갯벌의 냄새를 맡으며 서두르지 않고 건너는 섬 마실의 기록입니다.</p>
           </div>
           <div class="life-meta-row">
             <span>vegannews.co.kr</span>
@@ -580,7 +612,7 @@
             <h3 class="life-card-title">
               <a href="https://news.google.com/rss/articles/CBMiTkFVX3lxTFBNcThScEI2TUlMdG9wLWo3WVNXc3lhRVhENkpyUE9BamkyU3NJVDhkR2VVSVU0UkxtZGN3dzFmSWtSUlh1b3NCN1VmemViQQ?oc=5" target="_blank" rel="noopener noreferrer">깊은 산 속살 그대로, 중앙아시아의 스위스</a>
             </h3>
-            
+            <p class="life-note">중앙아시아의 거친 산맥 속에는 닳지 않은 자연의 결이 남아 있습니다. 고요한 침엽수림과 차가운 호수를 바라보며 복잡한 마음을 비워내는 시간입니다.</p>
           </div>
           <div class="life-meta-row">
             <span>브런치</span>
@@ -602,7 +634,7 @@
             <h3 class="life-card-title">
               <a href="https://news.google.com/rss/articles/CBMikwFBVV95cUxPSkpBRzQ3Z0hHSnZ6WjZKbE5qQTYxbG9SNnZVYzVtQ3ZrMnhja0RNWXZGYlFtbVZsLWpGQ0NRNjIwQUw0WVZyMFZ1STFwZUtWdFFvS0VfeEdtb0QwbURFbjVwd2I5RzREMm1kbGpkNnRwVDlIYzB5QjhoRUNQU0djcEdfbTd3QXgxR1FzU3JjaDhteXc?oc=5" target="_blank" rel="noopener noreferrer">대나무 피리 에세이로 스탠포드에 갔다고?</a>
             </h3>
-            
+            <p class="life-note">베트남의 한 소년이 대나무 피리 소리에 담긴 삶을 글에 담아 세상과 닿았습니다. 소박한 악기 하나가 어떻게 한 사람의 진심 어린 세계를 증명했는지 봅니다.</p>
           </div>
           <div class="life-meta-row">
             <span>vietnam.vn</span>
@@ -616,7 +648,7 @@
             <h3 class="life-card-title">
               <a href="https://news.google.com/rss/articles/CBMiVEFVX3lxTE1SbzlGaUZCazc4LUhLMUtwY3R4aHp5TEZhMjlDdUptYXpVWVJYaDhKcnU0T0JBOHJBdFV5aXEzbEJMbXF2NGI0cWlTSzRJN2JfZ0tKRQ?oc=5" target="_blank" rel="noopener noreferrer">MZ의 여행법, 1박3일 해외서 짧고 알차게</a>
             </h3>
-            
+            <p class="life-note">단 며칠의 틈을 내어 먼 도시의 새벽 공기를 마시고 돌아옵니다. 긴 휴가가 없어도 낯선 공기를 들이마시며 일상의 무게를 털어내는 짧은 여행법입니다.</p>
           </div>
           <div class="life-meta-row">
             <span>매일경제</span>
@@ -630,7 +662,7 @@
             <h3 class="life-card-title">
               <a href="https://news.google.com/rss/articles/CBMia0FVX3lxTFB2Q2xKbnZDelBkclNQdk1MTlBSR2RKOFBUNGZvQXZ4am44SWdUeG45OTQzcHZ2enB2NTRsVlhBWks1eGM1LUNacUN3Nm9yc2lwT292NkVIX0w3eHVNdzZsejlsRHNkV1I2eENN?oc=5" target="_blank" rel="noopener noreferrer">나 자신을 되찾은 치유의 시간 &#x27;성지혜윰길&#x27;</a>
             </h3>
-            
+            <p class="life-note">전주의 고요한 순례길을 따라 천천히 걸음을 옮깁니다. 스마트폰을 내려놓고 바람 소리와 낙엽 밟는 소리에 귀를 기울이며 흩어진 마음을 가지런히 모읍니다.</p>
           </div>
           <div class="life-meta-row">
             <span>jeonmin.co.kr</span>
@@ -649,7 +681,7 @@
           <span class="life-brief-num">08</span>
           <div>
             <h3 class="life-brief-title"><a href="https://www.k-health.com/news/articleView.html?idxno=102919" target="_blank" rel="noopener noreferrer">손발 저림, 그러다 말겠지... 동상 아닌가요?</a></h3>
-            
+            <p class="life-brief-note">단순한 저림인 줄 알고 지나치기 쉬운 겨울철 한랭 손상을 살핍니다. 뜨거운 물 대신 미온수를 찾고, 차가워진 살갗을 천천히 보듬는 올바른 대처를 전합니다.</p>
           </div>
           <div class="life-brief-right">
             <span>헬스경향</span>
