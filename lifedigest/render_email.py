@@ -590,12 +590,15 @@ def render_reader_web(
 
     if cover_src and is_clean_cover:
         hero_html = f"""
-      <header class="life-masthead-bar">
-        <div class="life-hero-logo life-hero-logo-paper">LIFE <span class="amp-dark">&amp;</span></div>
-        <div class="life-masthead-sub">WEEKEND PAPERS &middot; NO. {issue_no:02d}</div>
-      </header>
       <figure class="life-hero life-hero-clean">
         <img src="{esc(cover_src)}" alt="LIFE &amp; No. {issue_no:02d} 표지 사진" loading="eager">
+        <div class="cover-scrim-top-only" aria-hidden="true"></div>
+        <div class="life-hero-overlay life-hero-overlay-top">
+          <div class="life-cover-top">
+            <div class="life-hero-logo">LIFE <span class="amp">&amp;</span></div>
+            <div class="life-cover-stamp">NO. {issue_no:02d} &middot; SEOUL</div>
+          </div>
+        </div>
       </figure>
       <div class="life-hero-caption-head">
         <div class="life-hero-kicker life-hero-kicker-dark">COVER STORY &middot; {date_kr}</div>
@@ -948,6 +951,16 @@ def render_reader_web(
     margin: 18px 0 0;
   }}
   .life-hero-clean img {{ object-position: center center; }}
+  .cover-scrim-top-only {{
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(14, 13, 11, 0.34) 0%, rgba(14, 13, 11, 0.08) 26%, rgba(14, 13, 11, 0) 44%);
+  }}
+  .life-hero-overlay-top {{
+    justify-content: flex-start;
+    pointer-events: none;
+  }}
   .life-hero-caption-head {{
     padding: 24px 0 4px;
   }}
