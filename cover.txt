@@ -3,5 +3,5 @@
 
 photo: assets/LIFE-booklight.jpg
 #story: stories/2026-12-19-teahouse.md
-add: https://www.ikunkang.com/news/articleView.html?idxno=22654 | 환기 어려운 겨울, 반려식물로 상쾌한 공기  | 웰빙 생활백서 | 건강다이제스트
-lead: 09
+#add: https://www.ikunkang.com/news/articleView.html?idxno=22654 | 환기 어려운 겨울, 반려식물로 상쾌한 공기  | 웰빙 생활백서 | 건강다이제스트
+#lead: 09
