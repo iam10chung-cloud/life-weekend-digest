@@ -35,12 +35,20 @@ _IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif")
 
 _CATEGORY_TO_TOPIC: dict[str, str] = {
     # LIFESTYLE bucket
-    "라이프": "mind",
-    "라이프스타일": "mind",
-    "lifestyle": "mind",
+    "생활": "life",
+    "살림": "life",
+    "생활·살림": "life",
+    "생활상식": "life",
+    "라이프": "life",
+    "라이프스타일": "life",
+    "집": "life",
+    "life": "life",
+    "lifestyle": "life",
     "음식": "food",
+    "식문화": "food",
     "미식": "food",
     "요리": "food",
+    "집밥": "food",
     "차": "food",
     "커피": "food",
     "food": "food",
@@ -49,8 +57,11 @@ _CATEGORY_TO_TOPIC: dict[str, str] = {
     "sleep": "sleep",
     "운동": "move",
     "걷기": "move",
+    "몸의 움직임": "move",
+    "러닝": "move",
     "move": "move",
     "마음": "mind",
+    "명상": "mind",
     "생각": "mind",
     "에세이": "mind",
     "인터뷰": "mind",
@@ -61,24 +72,65 @@ _CATEGORY_TO_TOPIC: dict[str, str] = {
     "피부": "skin",
     "skin": "skin",
     # LEISURE & TRAVEL bucket
+    "문화": "culture",
+    "영화": "culture",
+    "문화·영화": "culture",
+    "전시": "culture",
+    "공연": "culture",
+    "책": "culture",
+    "독서": "culture",
+    "음악": "culture",
+    "드라마": "culture",
+    "culture": "culture",
     "여행": "travel",
+    "국내 여행": "travel",
+    "국내여행": "travel",
     "산책": "travel",
     "공간": "travel",
     "동네": "travel",
-    "문화": "travel",
-    "전시": "travel",
-    "책": "travel",
-    "영화": "travel",
-    "음악": "travel",
     "travel": "travel",
     "leisure": "travel",
-    "culture": "travel",
     # SHORT READS bucket
     "기타": "other",
     "단신": "other",
     "메모": "other",
     "other": "other",
 }
+
+_TITLE_TOPIC_RULES: tuple[tuple[str, str], ...] = (
+    ("food", r"집밥|홈파티|요리|레시피|식단|식문화|맛집|반찬|제철|김장|커피|찻집|뱅쇼|디저트|빵집"),
+    ("culture", r"영화|드라마|전시|공연|뮤지컬|오페라|소설|책방|서점|독서|음반|감독|개봉|듄"),
+    ("move", r"걷기|만보|천보|러닝|달리기|등산|트레킹|운동|스트레칭|근력|낙상|자전거"),
+    ("sleep", r"수면|불면|꿀잠|낮잠|휴식"),
+    ("mind", r"명상|마음챙김|번아웃|우울|불안|치유|심리"),
+    ("health", r"기침|기관지|동상|혈압|혈당|면역|비타민|병원|질환|건강"),
+    ("life", r"보일러|난방|난방비|청소|정리|세탁|가습|환기|반려식물|살림|절약|전기세|생활비|꿀팁|보관"),
+    ("travel", r"여행|섬|기차|호텔|펜션|캠핑|나들이|마실|산책로|출사"),
+)
+
+
+def infer_topic_from_text(text: str, default: str = "life") -> str:
+    """Infer a sensible LIFE & sub-category topic from Korean title/summary text."""
+    s = (text or "").strip()
+    if not s:
+        return default
+    for topic, pat in _TITLE_TOPIC_RULES:
+        if re.search(pat, s, re.I):
+            return topic
+    return default
+
+
+def resolve_topic_tag(tag: str) -> str | None:
+    """Map an explicit bracket tag like `[문화]` or `[식문화]` to a topic code."""
+    raw = (tag or "").strip().lower()
+    if not raw:
+        return None
+    if raw in _CATEGORY_TO_TOPIC:
+        return _CATEGORY_TO_TOPIC[raw]
+    for k, v in _CATEGORY_TO_TOPIC.items():
+        if k in raw:
+            return v
+    return None
 
 
 @dataclass
@@ -761,7 +813,10 @@ def build_manual_add_article(add: ManualAdd) -> Article:
     # so render_email._format_source displays that label verbatim.
     source_domain = "" if add.source else host
     source_name = add.source or host or "외부 기사"
-    topic = _map_category_to_topic(add.category, default="mind")
+    if add.category:
+        topic = _map_category_to_topic(add.category, default="life")
+    else:
+        topic = infer_topic_from_text(f"{add.title} {add.note}", default="life")
     return Article(
         title=add.title,
         link=add.url,

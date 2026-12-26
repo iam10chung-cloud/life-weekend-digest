@@ -43,7 +43,18 @@ SERIF_EMAIL = "'Noto Serif KR', 'NanumMyeongjo', 'AppleMyungjo', 'Apple SD Gothi
 SANS_EMAIL = "'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', Arial, sans-serif"
 MONO_EMAIL = "'IBM Plex Mono', 'SFMono-Regular', Consolas, 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', monospace"
 
-LIFESTYLE_TOPICS = {"sleep", "food", "move", "mind", "skin", "health"}
+LIFESTYLE_TOPICS = {"sleep", "food", "move", "mind", "skin", "health", "life"}
+CUSTOM_TOPIC_LABELS: dict[str, str] = {
+    "life": "생활·살림",
+    "culture": "문화·영화",
+    "health": "건강",
+}
+
+def _topic_label(topic: str) -> str:
+    t = (topic or "").strip().lower()
+    if t in CUSTOM_TOPIC_LABELS:
+        return CUSTOM_TOPIC_LABELS[t]
+    return topic_label(t)
 BRIEF_TOPICS = {"other", "misc", "general", "etc", ""}
 _WEEKDAYS_EN = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 _WEEKDAYS_KR = ("월", "화", "수", "목", "금", "토", "일")
@@ -111,7 +122,7 @@ def _section_label(topic: str) -> str:
 
 def _is_brief(a: Article) -> bool:
     t = (getattr(a, "topic", "") or "").strip().lower()
-    lbl = (topic_label(t) or "").strip()
+    lbl = (_topic_label(t) or "").strip()
     return t in BRIEF_TOPICS or "그 밖" in lbl
 
 
@@ -184,7 +195,7 @@ def _email_lead_card(a: Article, title: str) -> str:
             f'color:{BODY};padding-bottom:14px;word-break:keep-all;">{esc(note)}</div>'
         )
     source = esc(_format_source(a))
-    tlabel = esc(topic_label(a.topic))
+    tlabel = esc(_topic_label(a.topic))
     return f"""
       <tr>
         <td style="padding:26px 0 0 0;">
@@ -234,7 +245,7 @@ def _email_article_row(a: Article, index: int, last: bool, title: str) -> str:
             f'color:{BODY};padding-bottom:10px;word-break:keep-all;">{esc(note)}</div>'
         )
     source = esc(_format_source(a))
-    tlabel = esc(topic_label(a.topic))
+    tlabel = esc(_topic_label(a.topic))
     return f"""
       <tr>
         <td style="padding:22px 0 {bot_pad} 0;{border}">
@@ -627,7 +638,7 @@ def render_reader_web(
       <section class="life-lead" id="story-01" aria-label="커버스토리">
         <div class="life-lead-num" aria-hidden="true">01</div>
         <div>
-          <div class="life-cat">{_section_label(a0.topic)} <span class="sub">&middot; {esc(topic_label(a0.topic))}</span></div>
+          <div class="life-cat">{_section_label(a0.topic)} <span class="sub">&middot; {esc(_topic_label(a0.topic))}</span></div>
           <h2 class="life-lead-title">
             <a href="{esc(a0.link)}" target="_blank" rel="noopener noreferrer">{esc(t0)}</a>
           </h2>
@@ -646,7 +657,7 @@ def render_reader_web(
         return f"""        <article class="{cls}" id="story-{idx:02d}">
           <div>
             <div class="life-card-num">{idx:02d}</div>
-            <div class="life-cat">{esc(topic_label(a.topic))}</div>
+            <div class="life-cat">{esc(_topic_label(a.topic))}</div>
             <h3 class="life-card-title">
               <a href="{esc(a.link)}" target="_blank" rel="noopener noreferrer">{esc(t)}</a>
             </h3>
