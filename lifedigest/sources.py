@@ -38,8 +38,16 @@ class Source:
     cap: int = 4
 
 
+# 맥락에 맞지 않는 해외 기계번역·무관 도메인 차단 목록 (필요 시 도메인만 추가)
+EXCLUDED_DOMAINS: tuple[str, ...] = (
+    "vietnam.vn",
+)
+
+
 def _gn(q: str) -> str:
-    return GNEWS_BASE.format(q=urllib.parse.quote(q))
+    excludes = " ".join(f"-site:{d}" for d in EXCLUDED_DOMAINS if d)
+    full_q = f"{q} {excludes}".strip() if excludes else q
+    return GNEWS_BASE.format(q=urllib.parse.quote(full_q))
 
 
 # --------------------------------------------------------------------------
@@ -73,8 +81,8 @@ TOPIC_QUERIES: list[Source] = [
     Source("gn_weekend",   "주말여행",      _gn("주말여행 when:7d"),             "query", 0.6, 4),
     Source("gn_daytrip",   "당일치기 여행", _gn("당일치기 여행 when:7d"),        "query", 0.6, 4),
     Source("gn_train",     "기차여행",      _gn("기차 여행 when:14d"),           "query", 0.7, 3),
-    Source("gn_island",    "섬여행",        _gn("섬 여행 when:14d"),             "query", 0.7, 3),
-    Source("gn_travel_essay", "여행 에세이", _gn("여행 에세이 when:30d"),         "query", 0.9, 4),
+    Source("gn_island",    "섬여행",        _gn("섬 여행 when:7d"),              "query", 0.4, 3),
+    Source("gn_travel_essay", "여행 에세이", _gn("여행 에세이 when:14d"),         "query", 0.4, 3),
 ]
 
 # --------------------------------------------------------------------------
