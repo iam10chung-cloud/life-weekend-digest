@@ -212,6 +212,14 @@ def apply_editorial_plan(
                 if orig_idx not in seen_set:
                     continue
                 nt = new_titles.get(orig_idx, "")
+                if nt:
+                    m_tag = re.match(r"^\[([^\]]{1,16})\]\s*(.+)$", nt)
+                    if m_tag:
+                        from lifedigest.stories import resolve_topic_tag
+                        resolved_t = resolve_topic_tag(m_tag.group(1))
+                        if resolved_t:
+                            a.topic = resolved_t
+                            nt = m_tag.group(2).strip()
                 if nt and nt != a.title:
                     a.title = nt
                     a.korean_title = ""      # compose 가 새 제목으로 다시 짓게
