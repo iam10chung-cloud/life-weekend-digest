@@ -3,6 +3,6 @@
 
 photo: assets/life_season_07.jpg
 #story: stories/2026-12-19-teahouse.md
-add: https://www.busan.com/view/busan/view.php?code=2026050317493768752 | 외식 같은 집밥, 홈파티 이만하면 손색 없네 | 부산일보
-add: https://www.khan.co.kr/article/202612190700001 | 돈도 아끼며 따숩게, 보일러 몇도가 좋을까? | 경향신문
+add: https://www.busan.com/view/busan/view.php?code=2026050317493768752 | 외식 같은 집밥, 홈파티 이만하면 손색 없네
+add: https://www.khan.co.kr/article/202612190700001 | 돈도 아끼며 따숩게, 보일러 몇도가 좋을까?
 #lead: 09
