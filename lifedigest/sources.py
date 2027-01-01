@@ -41,6 +41,13 @@ class Source:
 # 맥락에 맞지 않는 해외 기계번역·무관 도메인 차단 목록 (필요 시 도메인만 추가)
 EXCLUDED_DOMAINS: tuple[str, ...] = (
     "vietnam.vn",
+    "instagram.com",
+    "threads.net",
+    "threads.com",
+    "facebook.com",
+    "tiktok.com",
+    "youtube.com",
+    "x.com",
 )
 
 
