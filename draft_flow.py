@@ -77,12 +77,24 @@ def draft_save(args) -> int:
         "pann.nate.com", "cafe.naver.com", "m.cafe.naver.com",
         "kin.naver.com", "dcinside.com", "theqoo.net", "instiz.net",
         "m.cafe.daum.net", "samjohn.com", "coolenjoy.com",
+        "instagram.com", "threads.net", "threads.com", "facebook.com",
+        "tiktok.com", "youtube.com", "youtu.be", "x.com", "twitter.com",
+        "vietnam.vn",
+    )
+    _SNS_TITLE_RE = re.compile(
+        r"(?:\s*[-–—|]\s*(?:instagram|threads|facebook|tiktok|youtube|인스타그램|페이스북|틱톡)\s*$)",
+        re.I,
     )
 
     def _is_ugc(a):
         hay = ((getattr(a, "source_domain", "") or "") + " " +
                (getattr(a, "link", "") or "")).lower()
-        return any(h in hay for h in _UGC_HOSTS)
+        if any(h in hay for h in _UGC_HOSTS):
+            return True
+        title = (getattr(a, "title", "") or "").strip()
+        if _SNS_TITLE_RE.search(title):
+            return True
+        return False
 
     _ugc = [a for a in raw if _is_ugc(a)]
     raw = [a for a in raw if not _is_ugc(a)]
