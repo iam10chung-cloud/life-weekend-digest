@@ -98,6 +98,13 @@ def draft_save(args) -> int:
         re.I,
     )
     _JP_KANA_RE = re.compile(r"[\u3040-\u30ff]")
+    _EXTRA_POLITICS_RE = re.compile(
+        r"(?:현충원\s*참배|국립현충원|봉하마을|양산\s*사저|"
+        r"당대표|원내대표|비대위|탄핵|여야|국정감사|공천|국회의원|"
+        r"민주당|국민의힘|개혁신당|조국혁신당|"
+        r"이재명|윤석열|한동훈|김민석|장동혁|"
+        r"[李尹文盧朴]\s*[,·])",
+    )
 
     def _is_ugc(a):
         hay = ((getattr(a, "source_domain", "") or "") + " " +
@@ -105,7 +112,7 @@ def draft_save(args) -> int:
         if any(h in hay for h in _UGC_HOSTS):
             return True
         title = (getattr(a, "title", "") or "").strip()
-        if _UGC_TITLE_RE.search(title) or _JP_KANA_RE.search(title):
+        if _UGC_TITLE_RE.search(title) or _JP_KANA_RE.search(title) or _EXTRA_POLITICS_RE.search(title):
             return True
         return False
 
@@ -118,24 +125,37 @@ def draft_save(args) -> int:
     kept, dropped = tone_mod.apply_tone_filter(raw)
     _say(quiet, f"톤필터  통과 {len(kept)} / 탈락 {len(dropped)}")
 
-    # 신뢰도 높은 주요 언론·건강/라이프 매거진에 가산점(+0.8)을 부여해
-    # 출처가 불분명한 군소 사이트보다 우선 선별되게 한다.
+    # 전국 일간지·지방 일간지·건강/라이프 매거진에 균형 가산점(+0.4)을 부여해
+    # 블로그·SNS는 차단하되 지방 언론과 전문 매체까지 폭넓게 선별되게 한다.
     _TRUSTED_HOSTS = (
+        # 전국 종합·경제·방송
         "chosun.com", "joongang.co.kr", "donga.com", "hani.co.kr",
         "khan.co.kr", "hankookilbo.com", "seoul.co.kr", "kmib.co.kr",
         "munhwa.com", "mk.co.kr", "hankyung.com", "sedaily.com",
         "yna.co.kr", "kbs.co.kr", "imbc.com", "sbs.co.kr",
-        "ytn.co.kr", "jtbc.co.kr", "kormedi.com", "k-health.com",
-        "health.chosun.com", "hidoc.co.kr", "busan.com", "imaeil.com",
+        "ytn.co.kr", "jtbc.co.kr",
+        # 건강·라이프·여행 전문
+        "kormedi.com", "k-health.com", "health.chosun.com", "hidoc.co.kr",
         "sisain.co.kr", "vogue.co.kr", "elle.co.kr", "gq.co.kr",
         "esquirekorea.co.kr", "noblesse.com", "travie.com",
+        # 전국 주요 지방 일간지
+        "busan.com", "kookje.co.kr", "imaeil.com", "yeongnam.com", "idaegu.com",
+        "kwangju.co.kr", "jnilbo.com", "jjan.kr", "kwnews.co.kr", "kado.net",
+        "daejonilbo.com", "joongdo.co.kr", "cctoday.co.kr", "jbnews.com",
+        "knnews.co.kr", "idomin.com", "ksilbo.co.kr", "jejunews.com",
+        "jemin.com", "ihalla.com", "kyeonggi.com", "kyeongin.com",
+        "incheonilbo.com", "inews365.com",
     )
     _TRUSTED_TITLE_RE = re.compile(
         r"(?:\s*[-–—]\s*(?:"
         r"조선일보|중앙일보|동아일보|한겨레|경향신문|한국일보|서울신문|국민일보|문화일보|"
         r"매일경제|한국경제|서울경제|연합뉴스|KBS|MBC|SBS|YTN|JTBC|EBS|"
-        r"코메디닷컴|헬스경향|헬스조선|하이닥|부산일보|매일신문|"
-        r"레이디경향|주간동아|주간조선|시사IN|월간산|트래비|보그|엘르|노블레스|에스콰이어"
+        r"코메디닷컴|헬스경향|헬스조선|하이닥|"
+        r"레이디경향|주간동아|주간조선|시사IN|월간산|트래비|보그|엘르|노블레스|에스콰이어|"
+        r"부산일보|국제신문|매일신문|영남일보|대구일보|광주일보|전남일보|전북일보|"
+        r"강원일보|강원도민일보|대전일보|중도일보|충청투데이|중부매일|"
+        r"경남신문|경남도민일보|경상일보|제주일보|제민일보|한라일보|"
+        r"경기일보|경인일보|인천일보|충북일보"
         r")(?:\s*뉴스)?\s*$)",
         re.I,
     )
@@ -147,10 +167,10 @@ def draft_save(args) -> int:
         if (getattr(a, "source_kind", "") == "feed"
                 or any(h in hay for h in _TRUSTED_HOSTS)
                 or _TRUSTED_TITLE_RE.search(title)):
-            a.tone_score = float(getattr(a, "tone_score", 0.0) or 0.0) + 0.8
+            a.tone_score = float(getattr(a, "tone_score", 0.0) or 0.0) + 0.4
             _boosted += 1
     if _boosted:
-        _say(quiet, f"신뢰매체 가산점  {_boosted}건 (+0.8)")
+        _say(quiet, f"신뢰매체 가산점  {_boosted}건 (+0.4)")
     if args.explain:
         print("\n--- 탈락 사유 ---")
         print(tone_mod.explain(dropped))
