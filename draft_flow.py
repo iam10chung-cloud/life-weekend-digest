@@ -38,7 +38,7 @@ SITE_BASE_URL = "https://iam10chung-cloud.github.io/life-weekend-digest/"
 _ART_SIMPLE = (
     "title", "link", "source_name", "source_key", "source_kind",
     "base_score", "summary_raw", "body", "source_domain",
-    "topic", "tone_score", "tone_verdict", "digest_note",
+    "topic", "tone_score", "tone_verdict", "korean_title", "digest_note",
 )
 
 
@@ -74,17 +74,30 @@ def draft_save(args) -> int:
     # 커뮤니티·UGC 출처는 매거진 후보에서 제외한다 — 게시물이 사라지면
     # READ 링크가 차단 페이지로 이어지고 톤도 맞지 않는다.
     _UGC_HOSTS = (
+        # 국내 커뮤니티·Q&A
         "pann.nate.com", "cafe.naver.com", "m.cafe.naver.com",
         "kin.naver.com", "dcinside.com", "theqoo.net", "instiz.net",
-        "m.cafe.daum.net", "samjohn.com", "coolenjoy.com",
+        "m.cafe.daum.net", "samjohn.com", "coolenjoy.com", "clien.net",
+        "ppomppu.co.kr", "fmkorea.com", "ruliweb.com",
+        # 개인 블로그·포털 익명 집계·해외 블로그/기계번역
+        "tistory.com", "blog.naver.com", "m.blog.naver.com",
+        "post.naver.com", "brunch.co.kr", "velog.io", "blog.daum.net",
+        "content.v.daum.net", "note.com", "medium.com", "reddit.com",
+        "substack.com", "namu.wiki", "vietnam.vn",
+        # SNS·동영상
         "instagram.com", "threads.net", "threads.com", "facebook.com",
         "tiktok.com", "youtube.com", "youtu.be", "x.com", "twitter.com",
-        "vietnam.vn",
     )
-    _SNS_TITLE_RE = re.compile(
-        r"(?:\s*[-–—|]\s*(?:instagram|threads|facebook|tiktok|youtube|인스타그램|페이스북|틱톡)\s*$)",
+    _UGC_TITLE_RE = re.compile(
+        r"(?:\s*[-–—|]\s*(?:"
+        r"instagram|threads|facebook|tiktok|youtube|인스타그램|페이스북|틱톡|"
+        r"티스토리|tistory|블로그|네이버\s*블로그|naver\s*blog|blog|"
+        r"note|브런치|brunch|velog|medium|reddit|나무위키|"
+        r"daum|다음|nate|네이트|naver|네이버"
+        r")\s*$)",
         re.I,
     )
+    _JP_KANA_RE = re.compile(r"[\u3040-\u30ff]")
 
     def _is_ugc(a):
         hay = ((getattr(a, "source_domain", "") or "") + " " +
@@ -92,7 +105,7 @@ def draft_save(args) -> int:
         if any(h in hay for h in _UGC_HOSTS):
             return True
         title = (getattr(a, "title", "") or "").strip()
-        if _SNS_TITLE_RE.search(title):
+        if _UGC_TITLE_RE.search(title) or _JP_KANA_RE.search(title):
             return True
         return False
 
@@ -104,6 +117,40 @@ def draft_save(args) -> int:
 
     kept, dropped = tone_mod.apply_tone_filter(raw)
     _say(quiet, f"톤필터  통과 {len(kept)} / 탈락 {len(dropped)}")
+
+    # 신뢰도 높은 주요 언론·건강/라이프 매거진에 가산점(+0.8)을 부여해
+    # 출처가 불분명한 군소 사이트보다 우선 선별되게 한다.
+    _TRUSTED_HOSTS = (
+        "chosun.com", "joongang.co.kr", "donga.com", "hani.co.kr",
+        "khan.co.kr", "hankookilbo.com", "seoul.co.kr", "kmib.co.kr",
+        "munhwa.com", "mk.co.kr", "hankyung.com", "sedaily.com",
+        "yna.co.kr", "kbs.co.kr", "imbc.com", "sbs.co.kr",
+        "ytn.co.kr", "jtbc.co.kr", "kormedi.com", "k-health.com",
+        "health.chosun.com", "hidoc.co.kr", "busan.com", "imaeil.com",
+        "sisain.co.kr", "vogue.co.kr", "elle.co.kr", "gq.co.kr",
+        "esquirekorea.co.kr", "noblesse.com", "travie.com",
+    )
+    _TRUSTED_TITLE_RE = re.compile(
+        r"(?:\s*[-–—]\s*(?:"
+        r"조선일보|중앙일보|동아일보|한겨레|경향신문|한국일보|서울신문|국민일보|문화일보|"
+        r"매일경제|한국경제|서울경제|연합뉴스|KBS|MBC|SBS|YTN|JTBC|EBS|"
+        r"코메디닷컴|헬스경향|헬스조선|하이닥|부산일보|매일신문|"
+        r"레이디경향|주간동아|주간조선|시사IN|월간산|트래비|보그|엘르|노블레스|에스콰이어"
+        r")(?:\s*뉴스)?\s*$)",
+        re.I,
+    )
+    _boosted = 0
+    for a in kept:
+        hay = ((getattr(a, "source_domain", "") or "") + " " +
+               (getattr(a, "link", "") or "")).lower()
+        title = (getattr(a, "title", "") or "").strip()
+        if (getattr(a, "source_kind", "") == "feed"
+                or any(h in hay for h in _TRUSTED_HOSTS)
+                or _TRUSTED_TITLE_RE.search(title)):
+            a.tone_score = float(getattr(a, "tone_score", 0.0) or 0.0) + 0.8
+            _boosted += 1
+    if _boosted:
+        _say(quiet, f"신뢰매체 가산점  {_boosted}건 (+0.8)")
     if args.explain:
         print("\n--- 탈락 사유 ---")
         print(tone_mod.explain(dropped))
@@ -116,7 +163,19 @@ def draft_save(args) -> int:
         _say(quiet, "새 기사가 없습니다 — 초안을 만들지 않고 종료합니다.")
         return 3
 
-    picked = history_mod.pick_issue(unique, limit=args.limit)
+    world_art = None
+    try:
+        from lifedigest import world_weekend as world_mod
+        world_art = world_mod.pick_world_weekend(
+            hist=hist, concept=cinfo["concept"], quiet=quiet,
+        )
+    except Exception as exc:
+        _say(quiet, f"  [해외주말판] 생략 ({exc})")
+
+    kr_limit = max(1, args.limit - 1) if world_art is not None else args.limit
+    picked = history_mod.pick_issue(unique, limit=kr_limit)
+    if world_art is not None:
+        picked.append(world_art)
 
     os.makedirs("draft", exist_ok=True)
     payload = []
@@ -236,7 +295,8 @@ def apply_editorial_plan(
                     a.title = nt
                     a.korean_title = ""      # compose 가 새 제목으로 다시 짓게
                     a.title_variants = {}
-                    a.digest_note = ""
+                    if getattr(a, "source_key", "") != "world_weekend":
+                        a.digest_note = ""
                     edited_orig[orig_idx] = nt
                 kept.append((orig_idx, a))
             indexed = kept
@@ -312,6 +372,10 @@ def draft_publish(args) -> int:
 
     # ── 자체 발굴 기사(story:) 및 수동 추가 외부 기사(add:) ──
     manual_locked: dict[int, tuple[str, str]] = {}  # id(article) -> (title, note)
+    # 해외 주말판 자동 번역 기사는 번역된 한국어 제목·2줄 요약을 compose 단계에서 보존한다.
+    for a in picked:
+        if getattr(a, "source_key", "") == "world_weekend":
+            manual_locked[id(a)] = (a.title, getattr(a, "digest_note", "") or "")
     if ov.story:
         st = stories_mod.load_story(ov.story)
         if st is None:
