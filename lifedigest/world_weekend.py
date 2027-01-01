@@ -83,6 +83,7 @@ _HARD_NEWS_RE = re.compile(
 
 _GEMINI_MODELS: tuple[str, ...] = (
     "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
     "gemini-2.0-flash",
 )
 
@@ -234,16 +235,46 @@ def collect_world_candidates(
     return candidates
 
 
-def _call_gemini_json(prompt: str, api_key: str, timeout: int = 25) -> dict | None:
-    payload = json.dumps({
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": 0.4,
-            "responseMimeType": "application/json",
-        },
-    }).encode("utf-8")
+def _extract_json_obj(text: str) -> dict | None:
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip(), flags=re.S).strip()
+    if not cleaned:
+        return None
+    try:
+        obj = json.loads(cleaned)
+        if isinstance(obj, dict):
+            return obj
+    except Exception:
+        pass
+    decoder = json.JSONDecoder()
+    for m in re.finditer(r"\{", cleaned):
+        try:
+            obj, _ = decoder.raw_decode(cleaned[m.start():])
+            if isinstance(obj, dict) and ("korean_title" in obj or "index" in obj):
+                return obj
+        except Exception:
+            continue
+    return None
 
+
+def _call_gemini_json(
+    prompt: str,
+    api_key: str,
+    timeout: int = 30,
+    quiet: bool = False,
+) -> dict | None:
+    last_err = ""
     for model in _GEMINI_MODELS:
+        gen_cfg: dict = {
+            "temperature": 0.4,
+            "maxOutputTokens": 1024,
+        }
+        if "2.5" in model:
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+        payload = json.dumps({
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": gen_cfg,
+        }).encode("utf-8")
+
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{model}:generateContent?key={urllib.parse.quote(api_key)}"
@@ -258,30 +289,34 @@ def _call_gemini_json(prompt: str, api_key: str, timeout: int = 25) -> dict | No
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 body = json.loads(resp.read().decode("utf-8", errors="replace"))
         except urllib.error.HTTPError as exc:
-            if exc.code in (400, 404):
+            err_body = ""
+            try:
+                err_body = exc.read().decode("utf-8", errors="replace")[:200]
+            except Exception:
+                pass
+            last_err = f"{model} HTTP {exc.code}: {err_body}"
+            if exc.code in (400, 404, 429, 503):
                 continue
             raise
-        except Exception:
+        except Exception as exc:
+            last_err = f"{model} {type(exc).__name__}: {exc}"
             continue
 
         cands = body.get("candidates") or []
         if not cands:
+            last_err = f"{model} empty candidates: {str(body)[:160]}"
             continue
         parts = ((cands[0].get("content") or {}).get("parts")) or []
-        text = "".join(p.get("text", "") for p in parts).strip()
-        if not text:
-            continue
-        # Strip accidental markdown code fences
-        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.S).strip()
-        try:
-            return json.loads(text)
-        except Exception:
-            m = re.search(r"\{.*\}", text, flags=re.S)
-            if m:
-                try:
-                    return json.loads(m.group(0))
-                except Exception:
-                    continue
+        # Gemini 2.5 thinking 파트는 제외하고 실제 응답 텍스트만 추출한다.
+        non_thought = [p.get("text", "") for p in parts if not p.get("thought") and p.get("text")]
+        text = "".join(non_thought).strip() or "".join(p.get("text", "") for p in parts).strip()
+        obj = _extract_json_obj(text)
+        if obj is not None:
+            return obj
+        last_err = f"{model} non-JSON text: {text[:160]}"
+
+    if last_err and not quiet:
+        print(f"  [해외주말판] Gemini 상세 오류: {last_err}", flush=True)
     return None
 
 
@@ -331,7 +366,7 @@ def pick_world_weekend(
     )
 
     try:
-        res = _call_gemini_json(prompt, api_key)
+        res = _call_gemini_json(prompt, api_key, quiet=quiet)
     except Exception as exc:
         if not quiet:
             print(f"  [해외주말판] Gemini 번역 호출 실패: {exc}", flush=True)

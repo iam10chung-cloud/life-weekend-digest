@@ -165,7 +165,7 @@ def _concept_sources() -> list[Source]:
     # 고정 축(여행·식단 등)에 밀리지 않고 이번 주 기획 방향 기사가 안정적으로 선별되게 한다.
     for i, q in enumerate(c["queries"], 1):
         q_full = q if "when:" in q.lower() else f"{q} when:14d"
-        out.append(Source(f"concept_{i}", f"컨셉·{q}", _gn(q_full), "query", 1.4, 2))
+        out.append(Source(f"concept_{i}", f"컨셉·{q}", _gn(q_full), "query", 1.4, 1))
     return out
 
 
