@@ -5,4 +5,4 @@ photo: assets/newyear-cover-01.jpg
 #story: stories/2026-12-19-teahouse.md
 add: https://www.busan.com/view/busan/view.php?code=2026050317493768752 | 외식 같은 집밥, 홈파티 이만하면 손색 없네
 #add: https://www.khan.co.kr/article/202612270700001 | 술술 넘어가는 떡국의 비밀 따로 있다
-#lead: 09
+lead: 05
