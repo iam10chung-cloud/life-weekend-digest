@@ -40,14 +40,14 @@ class Source:
 
 # 맥락에 맞지 않는 해외 기계번역·무관 도메인 차단 목록 (필요 시 도메인만 추가)
 EXCLUDED_DOMAINS: tuple[str, ...] = (
-    "vietnam.vn",
     "instagram.com",
-    "threads.net",
-    "threads.com",
+    "tistory.com",
+    "blog.naver.com",
+    "note.com",
+    "vietnam.vn",
     "facebook.com",
-    "tiktok.com",
     "youtube.com",
-    "x.com",
+    "threads.net",
 )
 
 
@@ -165,7 +165,7 @@ def _concept_sources() -> list[Source]:
     # 고정 축(여행·식단 등)에 밀리지 않고 이번 주 기획 방향 기사가 안정적으로 선별되게 한다.
     for i, q in enumerate(c["queries"], 1):
         q_full = q if "when:" in q.lower() else f"{q} when:14d"
-        out.append(Source(f"concept_{i}", f"컨셉·{q}", _gn(q_full), "query", 2.2, 6))
+        out.append(Source(f"concept_{i}", f"컨셉·{q}", _gn(q_full), "query", 1.4, 2))
     return out
 
 

@@ -48,6 +48,7 @@ CUSTOM_TOPIC_LABELS: dict[str, str] = {
     "life": "생활·살림",
     "culture": "문화·영화",
     "health": "건강",
+    "world": "해외 주말판",
 }
 
 def _topic_label(topic: str) -> str:
@@ -93,6 +94,11 @@ SOURCE_KR: dict[str, str] = {
     "vaticannews.va": "바티칸뉴스",
     "brunch.co.kr": "브런치",
     "visitkorea.or.kr": "대한민국 구석구석",
+    "theguardian.com": "The Guardian",
+    "bbc.com": "BBC",
+    "bbc.co.uk": "BBC",
+    "npr.org": "NPR Life Kit",
+    "aeon.co": "Aeon",
 }
 
 
