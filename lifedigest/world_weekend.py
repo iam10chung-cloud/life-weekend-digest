@@ -81,10 +81,10 @@ _HARD_NEWS_RE = re.compile(
     re.I,
 )
 
-_GEMINI_MODELS: tuple[str, ...] = (
+_GEMINI_FALLBACK_MODELS: tuple[str, ...] = (
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
+    "gemini-3.0-flash",
 )
 
 
@@ -256,23 +256,64 @@ def _extract_json_obj(text: str) -> dict | None:
     return None
 
 
+def _discover_flash_models(api_key: str, timeout: int = 12) -> list[str]:
+    """API 키에서 실제로 호출 가능한 최신 Gemini Flash 모델 목록을 동적으로 조회한다."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={urllib.parse.quote(api_key)}"
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except Exception:
+        return list(_GEMINI_FALLBACK_MODELS)
+
+    bad_tokens = ("tts", "image", "audio", "embedding", "live", "veo", "imagen", "robotics", "computer-use")
+    stable: list[tuple[tuple[int, int], int, str]] = []
+    preview: list[tuple[tuple[int, int], int, str]] = []
+
+    for m in data.get("models") or []:
+        methods = m.get("supportedGenerationMethods") or []
+        if "generateContent" not in methods:
+            continue
+        raw_name = str(m.get("name") or "")
+        name = raw_name.split("/", 1)[-1] if "/" in raw_name else raw_name
+        low = name.lower()
+        if "gemini" not in low or "flash" not in low:
+            continue
+        if any(bt in low for bt in bad_tokens):
+            continue
+        ver_m = re.search(r"gemini-(\d+)(?:\.(\d+))?", low)
+        ver = (int(ver_m.group(1)), int(ver_m.group(2) or 0)) if ver_m else (0, 0)
+        is_lite = 1 if "lite" in low else 0
+        # stable(non-preview/non-exp) 우선, 최신 버전 우선, 일반 flash 우선
+        if "preview" in low or "exp" in low or "thinking" in low:
+            preview.append((ver, -is_lite, name))
+        else:
+            stable.append((ver, -is_lite, name))
+
+    stable.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    preview.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    ordered = [x[2] for x in stable] + [x[2] for x in preview]
+    for fb in _GEMINI_FALLBACK_MODELS:
+        if fb not in ordered:
+            ordered.append(fb)
+    return ordered[:6]
+
+
 def _call_gemini_json(
     prompt: str,
     api_key: str,
     timeout: int = 30,
     quiet: bool = False,
 ) -> dict | None:
+    models = _discover_flash_models(api_key)
     last_err = ""
-    for model in _GEMINI_MODELS:
-        gen_cfg: dict = {
-            "temperature": 0.4,
-            "maxOutputTokens": 1024,
-        }
-        if "2.5" in model:
-            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+    for model in models:
         payload = json.dumps({
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": gen_cfg,
+            "generationConfig": {
+                "temperature": 0.4,
+                "maxOutputTokens": 2048,
+            },
         }).encode("utf-8")
 
         url = (
@@ -307,7 +348,7 @@ def _call_gemini_json(
             last_err = f"{model} empty candidates: {str(body)[:160]}"
             continue
         parts = ((cands[0].get("content") or {}).get("parts")) or []
-        # Gemini 2.5 thinking 파트는 제외하고 실제 응답 텍스트만 추출한다.
+        # thinking 파트는 제외하고 실제 응답 텍스트만 추출한다.
         non_thought = [p.get("text", "") for p in parts if not p.get("thought") and p.get("text")]
         text = "".join(non_thought).strip() or "".join(p.get("text", "") for p in parts).strip()
         obj = _extract_json_obj(text)
@@ -316,9 +357,8 @@ def _call_gemini_json(
         last_err = f"{model} non-JSON text: {text[:160]}"
 
     if last_err and not quiet:
-        print(f"  [해외주말판] Gemini 상세 오류: {last_err}", flush=True)
+        print(f"  [해외주말판] Gemini 상세 오류 (시도 모델: {', '.join(models[:4])}): {last_err}", flush=True)
     return None
-
 
 def pick_world_weekend(
     hist=None,
